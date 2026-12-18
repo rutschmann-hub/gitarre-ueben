@@ -67,6 +67,8 @@
     .beschriftung-wahl .trenner { width: 1px; background: #ddd; margin: 0 0.2rem; }
     .fb-scroll { position: relative; }
     #griffbrett.frei { cursor: crosshair; }
+    .beschriftung-wahl #melodie-btn.aktiv { background: #fde7ee; border-color: #C2185B; color: #C2185B; }
+    #melodie-loeschen[hidden] { display: none; }
     .vorschlag-tip {
       position: absolute; pointer-events: none; z-index: 5; display: none;
       background: #1a1a1a; color: #fff; font-size: 12px; line-height: 1.45;
@@ -119,6 +121,8 @@
           <button data-beschriftung="ton">Töne</button>
           <span class="trenner"></span>
           <button id="leer-btn" title="Leeres Griffbrett – Töne per Klick setzen, Klick auf einen gesetzten Ton entfernt ihn">Leeres Griffbrett</button>
+          <button id="melodie-btn" title="Melodietöne per Klick setzen; sie bleiben beim Wechsel des Akkords liegen">Melodie</button>
+          <button id="melodie-loeschen" title="Alle Melodietöne entfernen" hidden>Melodie löschen</button>
         </div>
       </div>
       <div class="fb-scroll">
@@ -295,10 +299,10 @@ function zeichne(griffe, akkord) {
     ap(t);
   });
 
-  if (eigene) { zeichneEigene(ap, C); return; }
+  if (eigene) { zeichneMelodie(ap, eigenerBezugsTon()); zeichneEigene(ap, C); return; }
 
   griffe = griffe.filter(g => g.ergebnis);
-  if (!griffe.length) return;
+  if (!griffe.length) { zeichneMelodie(ap, akkord.wurzel); return; }
 
   griffe.forEach(({ ergebnis, u }) => {
     const gegriffen = ergebnis.griff.filter(b => b !== null && b > 0);
@@ -307,6 +311,9 @@ function zeichne(griffe, akkord) {
     ap(mk('rect', { x: L + (lo - 1) * fW, y: T - 4, width: (hi - lo + 1) * fW,
       height: (SC - 1) * sH + 8, fill: VOICING_COLORS[u].hl, rx: 4, opacity: C.hlOp }));
   });
+
+  // Melodie über dem Griffbereich, aber unter den Akkordpunkten
+  zeichneMelodie(ap, akkord.wurzel);
 
   // Gedämpfte Saiten sind bei allen Umkehrungen eines Saitensatzes dieselben
   griffe[0].ergebnis.griff.forEach((bund, s) => {
@@ -350,6 +357,38 @@ function zeigeLegende(akkord) {
 // ── Eigene Töne und Akkorderkennung ──────────────────────────────
 // eigene: null = Griffbilder aus der Auswahl, sonst Bund je Saite (null = nicht gespielt)
 let eigene = null;
+
+// Melodietöne: beliebig viele { s, b }, unabhängig vom gewählten Akkord.
+// Sie liegen hinter den Akkordpunkten und bleiben beim Akkordwechsel stehen.
+let melodie = [];
+let melodieModus = false;
+const MELODIE_FARBE = { fill: '#FAD4E0', stroke: '#C2185B', txt: '#880E4F' };
+
+// Stufen der Melodie beziehen sich auf den Grundton des gezeigten Akkords
+function zeichneMelodie(ap, wurzel) {
+  for (const { s, b } of melodie) {
+    const pc  = (OFFEN_MIDI[s] + b) % 12;
+    const cx  = b === 0 ? L - 16 : L + (b - 0.5) * fW;
+    const cy  = T + zeile(s) * sH;
+    const lbl = beschriftung === 'ton' ? NOTEN_B[pc] : STUFE_VON_HALBTON[(pc - wurzel + 12) % 12];
+    // etwas größer als Akkordpunkte: liegt ein Akkordton darauf, bleibt ein Ring sichtbar
+    ap(mk('circle', { cx, cy, r: 11, fill: MELODIE_FARBE.fill, stroke: MELODIE_FARBE.stroke,
+      'stroke-width': 1.5, 'stroke-dasharray': '3 2' }));
+    const fs = lbl.length > 2 ? 7.5 : lbl.length > 1 ? 8.5 : 9.5;
+    const t = tx(lbl, cx, cy + 3.5, fs, MELODIE_FARBE.txt, 'middle');
+    t.setAttribute('font-weight', '600');
+    ap(t);
+  }
+}
+
+function melodieLegende() {
+  if (!melodie.length) return;
+  document.getElementById('legende').insertAdjacentHTML('beforeend', `
+    <span class="legend-item">
+      <span class="legend-dot" style="background:${MELODIE_FARBE.fill};border-color:${MELODIE_FARBE.stroke};border-style:dashed"></span>
+      Melodie
+    </span>`);
+}
 
 // Halbtonabstände zum Grundton → Namenszusatz. Reihenfolge = Rang bei gleichwertigen Treffern.
 const AKKORD_TYPEN = [
@@ -403,12 +442,18 @@ function erkenne(toene) {
   return { vorschlaege, pentatonik, intervall };
 }
 
+// Stufen beziehen sich auf den ersten Vorschlag, sonst auf den Basston
+function eigenerBezugsTon() {
+  const toene = eigeneToene();
+  const { vorschlaege } = erkenne(toene);
+  return vorschlaege.length ? vorschlaege[0].wurzel
+    : toene.length ? toene.reduce((a, t) => t.midi < a.midi ? t : a).pc : 0;
+}
+
 function zeichneEigene(ap, C) {
   const toene = eigeneToene();
   const { vorschlaege } = erkenne(toene);
-  // Stufen beziehen sich auf den ersten Vorschlag, sonst auf den Basston
-  const bezugTon = vorschlaege.length ? vorschlaege[0].wurzel
-    : toene.length ? toene.reduce((a, t) => t.midi < a.midi ? t : a).pc : 0;
+  const bezugTon = eigenerBezugsTon();
   const col = { fill: '#e2e2e2', stroke: '#444', txt: '#1a1a1a' };
   for (const t of toene) {
     const cy = T + zeile(t.s) * sH;
@@ -471,7 +516,9 @@ function aktualisiere() {
   document.querySelectorAll('[data-beschriftung]').forEach(b =>
     b.classList.toggle('aktiv', b.dataset.beschriftung === beschriftung));
   document.getElementById('leer-btn').classList.toggle('aktiv', !!eigene);
-  document.getElementById('griffbrett').classList.toggle('frei', !!eigene);
+  document.getElementById('griffbrett').classList.toggle('frei', !!eigene || melodieModus);
+  document.getElementById('melodie-btn').classList.toggle('aktiv', melodieModus);
+  document.getElementById('melodie-loeschen').hidden = !melodie.length;
 
   if (eigene) {
     const toene = eigeneToene();
@@ -479,6 +526,7 @@ function aktualisiere() {
     document.getElementById('akkord-name').textContent = v.length ? v[0].name : 'Eigene Töne';
     document.getElementById('akkord-info').textContent = vorschlagText(toene, false);
     document.getElementById('legende').innerHTML = '';
+    melodieLegende();
     zeichne([], akkord);
     speichere();
     return;
@@ -494,12 +542,13 @@ function aktualisiere() {
     ? `${akkord.name} · ${voicing.label} · Saiten ${satzName(satz)} · ` + griffe.map(g => `${g.u === 0 ? 'Gr.' : g.u + '. Umk.'} ${griffText(g)}`).join(' | ')
     : `${akkord.name} · ${voicing.label} · ${UMKEHRUNGEN[wahl.umkehrung]} · Saiten ${satzName(satz)} · ${griffText(griffe[0])}`;
   zeigeLegende(akkord);
+  melodieLegende();
   zeichne(griffe, akkord);
   speichere();
 }
 
 function speichere() {
-  try { localStorage.setItem(STATE_KEY, JSON.stringify({ ...wahl, beschriftung, eigene })); } catch (e) {}
+  try { localStorage.setItem(STATE_KEY, JSON.stringify({ ...wahl, beschriftung, eigene, melodie })); } catch (e) {}
 }
 
 document.querySelector('.auswahl').addEventListener('click', e => {
@@ -527,6 +576,15 @@ document.querySelectorAll('[data-beschriftung]').forEach(b =>
 
 document.getElementById('leer-btn').addEventListener('click', () => {
   eigene = Array(6).fill(null);
+  melodieModus = false;
+  aktualisiere();
+});
+document.getElementById('melodie-btn').addEventListener('click', () => {
+  melodieModus = !melodieModus;
+  aktualisiere();
+});
+document.getElementById('melodie-loeschen').addEventListener('click', () => {
+  melodie = [];
   aktualisiere();
 });
 
@@ -544,9 +602,16 @@ function position(e) {
 const griffbrettEl = document.getElementById('griffbrett');
 const tipEl = document.getElementById('vorschlag-tip');
 griffbrettEl.addEventListener('click', e => {
-  if (!eigene) return;
   const p = position(e);
   if (!p) return;
+  if (melodieModus) {
+    const i = melodie.findIndex(m => m.s === p.s && m.b === p.b);
+    if (i >= 0) melodie.splice(i, 1); else melodie.push(p);
+    aktualisiere();
+    zeigeTip(e);
+    return;
+  }
+  if (!eigene) return;
   eigene[p.s] = eigene[p.s] === p.b ? null : p.b;   // ein Ton pro Saite
   aktualisiere();
   zeigeTip(e);
@@ -568,6 +633,8 @@ try {
   const s = JSON.parse(localStorage.getItem(STATE_KEY) || '{}');
   if (Array.isArray(s.eigene) && s.eigene.length === 6 &&
       s.eigene.every(b => b === null || (Number.isInteger(b) && b >= 0 && b <= BUENDE))) eigene = s.eigene;
+  if (Array.isArray(s.melodie)) melodie = s.melodie.filter(m => m && Number.isInteger(m.s) && m.s >= 0 && m.s < 6 &&
+      Number.isInteger(m.b) && m.b >= 0 && m.b <= BUENDE).map(({ s, b }) => ({ s, b }));
   if (BEZUEGE.some(b => b.key === s.bezug)) wahl.bezug = s.bezug;
   if (Number.isInteger(s.tonart) && s.tonart >= 0 && s.tonart < 12) wahl.tonart = s.tonart;
   if (akkordeImBezug()[s.akkord]) wahl.akkord = s.akkord;
