@@ -17,6 +17,17 @@
     .auswahl-reihe { display: flex; flex-wrap: wrap; gap: 0.35rem; }
     .wahl-btn { border-color: var(--border); }
     .wahl-btn.aktiv { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .tonart-nav { display: flex; align-items: center; gap: 0.35rem; margin-left: 0.5rem; }
+    #tonart-sel {
+      font: inherit; font-weight: 600; padding: 0.3rem 0.5rem; min-width: 4.5rem; text-align: center;
+      border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text);
+    }
+    .akkord-btn { display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
+    .akkord-btn small { font-size: 0.68rem; opacity: 0.7; }
+    /* Umkehrungs-Knöpfe in den Farben der Punkte auf dem Griffbrett */
+    .umk-btn { font-weight: 600; letter-spacing: 0.08em; }
+    .umk-btn:not(.aktiv) { color: var(--umk-txt); border-color: var(--umk-stroke); background: var(--umk-hl); }
+    .umk-btn.aktiv { background: var(--umk-stroke); border-color: var(--umk-stroke); }
 
     /* Griffbrett-Fläche wie im Griffbrett-Widget des Akkord-Bandits */
     .fb-card {
@@ -73,8 +84,15 @@
     </div>
 
     <div class="auswahl">
-      <span class="auswahl-label">Bezug</span>     <div class="auswahl-reihe" id="wahl-bezug"></div>
-      <span class="auswahl-label">Tonart</span>    <div class="auswahl-reihe" id="wahl-tonart"></div>
+      <span class="auswahl-label">Tonart</span>
+      <div class="auswahl-reihe">
+        <div class="auswahl-reihe" id="wahl-bezug"></div>
+        <div class="tonart-nav">
+          <button class="btn btn-sm wahl-btn" data-feld="tonart-schritt" data-wert="-1" aria-label="Tonart einen Halbton tiefer">←</button>
+          <select id="tonart-sel" aria-label="Tonart wählen"></select>
+          <button class="btn btn-sm wahl-btn" data-feld="tonart-schritt" data-wert="1" aria-label="Tonart einen Halbton höher">→</button>
+        </div>
+      </div>
       <span class="auswahl-label">Akkord</span>    <div class="auswahl-reihe" id="wahl-akkord"></div>
       <span class="auswahl-label">Voicing</span>   <div class="auswahl-reihe" id="wahl-voicing"></div>
       <span class="auswahl-label">Saiten</span>    <div class="auswahl-reihe" id="wahl-satz"></div>
@@ -229,7 +247,8 @@ function tx(content, x, y, fs, fill, anchor) {
 
 // Maße und Zeichenweise wie im Widget; L etwas größer, damit links vom Sattel
 // Platz für leere und gedämpfte Saiten ist.
-function zeichne(ergebnis, akkord) {
+// griffe: [{ ergebnis, u }] – bei „Alle“ alle vier Umkehrungen, jede in ihrer Farbe
+function zeichne(griffe, akkord) {
   const svg = document.getElementById('griffbrett');
   const W = 760, H = 162, L = 40, R = W - 4, T = 16, B = H - 14, SC = 6;
   const fW = (R - L) / BUENDE;
@@ -237,7 +256,6 @@ function zeichne(ergebnis, akkord) {
   const zeile = s => SC - 1 - s;   // Saite 0 = tief-E, im Bild unten
   const ap = e => svg.appendChild(e);
   const C = fbColors();
-  const col = VOICING_COLORS[wahl.umkehrung] || VOICING_COLORS[0];
   svg.innerHTML = '';
 
   ap(mk('rect', { x: L - 4, y: T - 2, width: 5, height: (SC - 1) * sH + 4, fill: C.nut }));
@@ -262,37 +280,49 @@ function zeichne(ergebnis, akkord) {
     ap(t);
   });
 
-  if (!ergebnis) return;
+  griffe = griffe.filter(g => g.ergebnis);
+  if (!griffe.length) return;
 
-  const gegriffen = ergebnis.griff.filter(b => b !== null && b > 0);
-  if (gegriffen.length) {
+  griffe.forEach(({ ergebnis, u }) => {
+    const gegriffen = ergebnis.griff.filter(b => b !== null && b > 0);
+    if (!gegriffen.length) return;
     const lo = Math.min(...gegriffen), hi = Math.max(...gegriffen);
     ap(mk('rect', { x: L + (lo - 1) * fW, y: T - 4, width: (hi - lo + 1) * fW,
-      height: (SC - 1) * sH + 8, fill: col.hl, rx: 4, opacity: C.hlOp }));
-  }
+      height: (SC - 1) * sH + 8, fill: VOICING_COLORS[u].hl, rx: 4, opacity: C.hlOp }));
+  });
 
-  ergebnis.griff.forEach((bund, s) => {
-    const cy = T + zeile(s) * sH;
-    if (bund === null) {
-      ap(tx('✕', L - 16, cy + 4, 11, C.mute, 'middle'));
-      return;
-    }
-    const iv  = ergebnis.stufen[s];
-    const lbl = beschriftung === 'ton'
-      ? spellNote(akkord.grundton, (OFFEN_MIDI[s] + bund) % 12, iv)
-      : ivDisp(iv);
-    const cx  = bund === 0 ? L - 16 : L + (bund - 0.5) * fW;
-    ap(mk('circle', { cx, cy, r: 8, fill: bund === 0 ? '#fff' : col.fill,
-      stroke: col.stroke, 'stroke-width': iv === '1' ? 2.8 : 1.5 }));
-    const fs = lbl.length > 2 ? 7.5 : lbl.length > 1 ? 8.5 : 9.5;
-    const t = tx(lbl, cx, cy + 3.5, fs, col.txt, 'middle');
-    t.setAttribute('font-weight', '500');
-    ap(t);
+  // Gedämpfte Saiten sind bei allen Umkehrungen eines Saitensatzes dieselben
+  griffe[0].ergebnis.griff.forEach((bund, s) => {
+    if (bund === null) ap(tx('✕', L - 16, T + zeile(s) * sH + 4, 11, C.mute, 'middle'));
+  });
+
+  griffe.forEach(({ ergebnis, u }) => {
+    const col = VOICING_COLORS[u];
+    ergebnis.griff.forEach((bund, s) => {
+      if (bund === null) return;
+      const cy  = T + zeile(s) * sH;
+      const iv  = ergebnis.stufen[s];
+      const lbl = beschriftung === 'ton'
+        ? spellNote(akkord.grundton, (OFFEN_MIDI[s] + bund) % 12, iv)
+        : ivDisp(iv);
+      const cx  = bund === 0 ? L - 16 : L + (bund - 0.5) * fW;
+      ap(mk('circle', { cx, cy, r: 8, fill: bund === 0 ? '#fff' : col.fill,
+        stroke: col.stroke, 'stroke-width': iv === '1' ? 2.8 : 1.5 }));
+      const fs = lbl.length > 2 ? 7.5 : lbl.length > 1 ? 8.5 : 9.5;
+      const t = tx(lbl, cx, cy + 3.5, fs, col.txt, 'middle');
+      t.setAttribute('font-weight', '500');
+      ap(t);
+    });
   });
 }
 
 function zeigeLegende(akkord) {
-  const col = VOICING_COLORS[wahl.umkehrung] || VOICING_COLORS[0];
+  // bei „Alle“ ersetzen die farbigen Umkehrungs-Knöpfe die Legende
+  if (wahl.umkehrung === 'alle') {
+    document.getElementById('legende').innerHTML = '';
+    return;
+  }
+  const col = VOICING_COLORS[wahl.umkehrung];
   document.getElementById('legende').innerHTML = akkord.stufen.map(st => `
     <span class="legend-item">
       <span class="legend-dot${st === '1' ? ' root' : ''}" style="background:${col.fill};border-color:${col.stroke}"></span>
@@ -300,11 +330,14 @@ function zeigeLegende(akkord) {
     </span>`).join('');
 }
 
-function knoepfe(id, eintraege, aktiv, feld) {
-  document.getElementById(id).innerHTML = eintraege.map(([wert, label]) =>
-    `<button class="btn btn-sm wahl-btn${wert === aktiv ? ' aktiv' : ''}" data-feld="${feld}" data-wert="${wert}">${label}</button>`
+function knoepfe(id, eintraege, aktiv, feld, klasse = '') {
+  document.getElementById(id).innerHTML = eintraege.map(([wert, label, stil = '']) =>
+    `<button class="btn btn-sm wahl-btn ${klasse}${wert === aktiv ? ' aktiv' : ''}" data-feld="${feld}" data-wert="${wert}" style="${stil}">${label}</button>`
   ).join('');
 }
+const umkStil = u => `--umk-txt:${VOICING_COLORS[u].txt};--umk-stroke:${VOICING_COLORS[u].stroke};--umk-hl:${VOICING_COLORS[u].hl}`;
+// Stufenfolge von unten nach oben, beginnend mit dem Basston der Umkehrung
+const stufenfolge = (akkord, u) => akkord.stufen.map((_, i) => ivDisp(akkord.stufen[(u + i) % akkord.stufen.length])).join(' ');
 
 function aktualisiere() {
   const liste   = akkordeImBezug();
@@ -314,22 +347,30 @@ function aktualisiere() {
   if (wahl.satz >= voicing.saetze.length) wahl.satz = 0;
   const satz = voicing.saetze[wahl.satz];
 
-  knoepfe('wahl-bezug', BEZUEGE.map(b => [b.key, `${b.namen[wahl.tonart]}-${b.label}-Pentatonik`]), wahl.bezug, 'bezug');
-  knoepfe('wahl-tonart', bezug().namen.map((n, i) => [i, wahl.bezug === 'moll' ? n + 'm' : n]), wahl.tonart, 'tonart');
-  knoepfe('wahl-akkord', liste.map((a, i) => [i, inTonart(a).name]), wahl.akkord, 'akkord');
+  knoepfe('wahl-bezug', BEZUEGE.map(b => [b.key, `${b.namen[wahl.tonart]}-${b.label}`]), wahl.bezug, 'bezug');
+  document.getElementById('tonart-sel').innerHTML = bezug().namen.map((n, i) =>
+    `<option value="${i}"${i === wahl.tonart ? ' selected' : ''}>${wahl.bezug === 'moll' ? n + 'm' : n}</option>`).join('');
+  knoepfe('wahl-akkord', liste.map((a, i) => [i, `${a.zusatz}<small>${a.stufen.map(ivDisp).join(' ')}</small>`]), wahl.akkord, 'akkord', 'akkord-btn');
   knoepfe('wahl-voicing', VOICINGS.map(v => [v.key, v.label]), wahl.voicing, 'voicing');
   knoepfe('wahl-satz', voicing.saetze.map((s, i) => [i, satzName(s)]), wahl.satz, 'satz');
-  knoepfe('wahl-umkehrung', akkord.stufen.map((_, i) => [i, UMKEHRUNGEN[i]]), wahl.umkehrung, 'umkehrung');
+  knoepfe('wahl-umkehrung', [...akkord.stufen.map((_, u) => [u, stufenfolge(akkord, u), umkStil(u)]), ['alle', 'Alle']], wahl.umkehrung, 'umkehrung');
+  document.querySelectorAll('#wahl-umkehrung .wahl-btn').forEach((b, u) => {
+    if (b.dataset.wert !== 'alle') { b.classList.add('umk-btn'); b.title = UMKEHRUNGEN[u]; }
+  });
 
-  const ergebnis = berechneGriff(akkord, voicing, satz, wahl.umkehrung);
+  const umk = wahl.umkehrung === 'alle' ? akkord.stufen.map((_, u) => u) : [wahl.umkehrung];
+  const griffe = umk.map(u => ({ u, ergebnis: berechneGriff(akkord, voicing, satz, u) }));
+  const griffText = g => g.ergebnis
+    ? g.ergebnis.griff.map(b => b === null ? 'x' : b).join(' ')
+    : `liegt nicht innerhalb der Bünde 0–${BUENDE}`;
   document.getElementById('akkord-name').textContent = akkord.name;
-  document.getElementById('akkord-info').textContent = ergebnis
-    ? `${akkord.name} · ${voicing.label} · ${UMKEHRUNGEN[wahl.umkehrung]} · Saiten ${satzName(satz)} · ${ergebnis.griff.map(b => b === null ? 'x' : b).join(' ')}`
-    : `${voicing.label} · ${UMKEHRUNGEN[wahl.umkehrung]} · Saiten ${satzName(satz)}: liegt nicht innerhalb der Bünde 0–${BUENDE}`;
+  document.getElementById('akkord-info').textContent = wahl.umkehrung === 'alle'
+    ? `${akkord.name} · ${voicing.label} · Saiten ${satzName(satz)} · ` + griffe.map(g => `${g.u === 0 ? 'Gr.' : g.u + '. Umk.'} ${griffText(g)}`).join(' | ')
+    : `${akkord.name} · ${voicing.label} · ${UMKEHRUNGEN[wahl.umkehrung]} · Saiten ${satzName(satz)} · ${griffText(griffe[0])}`;
   zeigeLegende(akkord);
   document.querySelectorAll('[data-beschriftung]').forEach(b =>
     b.classList.toggle('aktiv', b.dataset.beschriftung === beschriftung));
-  zeichne(ergebnis, akkord);
+  zeichne(griffe, akkord);
 
   try { localStorage.setItem(STATE_KEY, JSON.stringify({ ...wahl, beschriftung })); } catch (e) {}
 }
@@ -338,7 +379,17 @@ document.querySelector('.auswahl').addEventListener('click', e => {
   const btn = e.target.closest('.wahl-btn');
   if (!btn) return;
   const { feld, wert } = btn.dataset;
-  wahl[feld] = feld === 'voicing' || feld === 'bezug' ? wert : Number(wert);
+  if (feld === 'tonart-schritt') {
+    wahl.tonart = (wahl.tonart + Number(wert) + 12) % 12;
+    aktualisiere();
+    return;
+  }
+  wahl[feld] = feld === 'voicing' || feld === 'bezug' || wert === 'alle' ? wert : Number(wert);
+  aktualisiere();
+});
+
+document.getElementById('tonart-sel').addEventListener('change', e => {
+  wahl.tonart = Number(e.target.value);
   aktualisiere();
 });
 
@@ -352,7 +403,7 @@ try {
   if (akkordeImBezug()[s.akkord]) wahl.akkord = s.akkord;
   if (VOICINGS.some(v => v.key === s.voicing)) wahl.voicing = s.voicing;
   if (Number.isInteger(s.satz)) wahl.satz = s.satz;
-  if (Number.isInteger(s.umkehrung) && s.umkehrung < akkordeImBezug()[wahl.akkord].stufen.length) wahl.umkehrung = s.umkehrung;
+  if (s.umkehrung === 'alle' || (Number.isInteger(s.umkehrung) && s.umkehrung < akkordeImBezug()[wahl.akkord].stufen.length)) wahl.umkehrung = s.umkehrung;
   if (s.beschriftung === 'ton' || s.beschriftung === 'stufe') beschriftung = s.beschriftung;
 } catch (e) {}
 
