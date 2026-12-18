@@ -168,6 +168,13 @@ const AKKORDE = [
   { bezug: 'moll', zusatz: 'm(add11)',   stufen: ['1', 'b3', '4', '5'],   halbtoene: [0, 3, 5, 7] },
   { bezug: 'moll', zusatz: 'm11 ohne 5', stufen: ['1', 'b3', '4', 'b7'],  halbtoene: [0, 3, 5, 10] },
   { bezug: 'moll', zusatz: '7sus4',      stufen: ['1', '4', '5', 'b7'],   halbtoene: [0, 5, 7, 10] },
+
+  // Gängige Septakkorde (wie im Akkord-Bandit), Grundton = gewählte Tonart
+  { bezug: 'vierklang', zusatz: 'maj7',  stufen: ['1', '3', '5', '7'],     halbtoene: [0, 4, 7, 11] },
+  { bezug: 'vierklang', zusatz: '7',     stufen: ['1', '3', '5', 'b7'],    halbtoene: [0, 4, 7, 10] },
+  { bezug: 'vierklang', zusatz: 'm7',    stufen: ['1', 'b3', '5', 'b7'],   halbtoene: [0, 3, 7, 10] },
+  { bezug: 'vierklang', zusatz: 'm7♭5',  stufen: ['1', 'b3', 'b5', 'b7'],  halbtoene: [0, 3, 6, 10] },
+  { bezug: 'vierklang', zusatz: 'dim7',  stufen: ['1', 'b3', 'b5', 'bb7'], halbtoene: [0, 3, 6, 9] },
 ];
 
 // gedroppt: Indizes der engen Lage (0 = tiefster Ton), die eine Oktave tiefer wandern.
@@ -179,10 +186,12 @@ const VOICINGS = [
   { key: 'drop24', label: 'Drop 2+4',  gedroppt: [0, 2], saetze: [[0, 1, 3, 4], [1, 2, 4, 5]] },
 ];
 // tonart = Halbtöne über C-Dur bzw. A-Moll; derselbe Wert ergibt in Dur und Moll
-// dieselben fünf Töne (C-Dur ↔ A-Moll, D♭-Dur ↔ B♭-Moll …)
+// dieselben fünf Töne (C-Dur ↔ A-Moll, D♭-Dur ↔ B♭-Moll …). Bei den Septakkorden
+// ist die Tonart einfach der Grundton.
 const BEZUEGE = [
   { key: 'dur',  label: 'Dur',  wurzel: 0, namen: ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'] },
   { key: 'moll', label: 'Moll', wurzel: 9, namen: ['A','B♭','B','C','C♯','D','E♭','E','F','F♯','G','G♯'] },
+  { key: 'vierklang', label: 'Septakkorde', wurzel: 0, namen: ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'], ohneTonart: true },
 ];
 const UMKEHRUNGEN = ['Grundstellung', '1. Umkehrung', '2. Umkehrung', '3. Umkehrung'];
 
@@ -214,8 +223,9 @@ function spellNote(rootName, pitchClass, ivStr) {
   let diff = pitchClass - LETTER_SEMI[tl];
   diff = ((diff % 12) + 12) % 12;
   if (diff > 6) diff -= 12;
-  if (diff < -1 || diff > 1) return NOTEN_B[pitchClass];
-  return tl + (diff === -1 ? '♭' : diff === 1 ? '♯' : '');
+  // −2 für die verminderte Septime (z. B. B♭♭ in Cdim7)
+  if (diff < -2 || diff > 1) return NOTEN_B[pitchClass];
+  return tl + (diff === -2 ? '♭♭' : diff === -1 ? '♭' : diff === 1 ? '♯' : '');
 }
 const ivDisp = iv => iv.replace(/b/g, '♭');
 const STUFEN_NAMEN = { '1': 'Root', '2': 'None', '4': 'Quarte', '3': 'Terz', 'b3': 'Terz', '5': 'Quinte', 'b5': 'Quinte', '6': 'Sexte', '7': 'Septime', 'b7': 'Septime', 'bb7': 'Septime' };
@@ -595,7 +605,7 @@ function aktualisiere() {
   if (wahl.satz >= voicing.saetze.length) wahl.satz = 0;
   const satz = voicing.saetze[wahl.satz];
 
-  knoepfe('wahl-bezug', BEZUEGE.map(b => [b.key, `${b.namen[wahl.tonart]}-${b.label}`]), wahl.bezug, 'bezug');
+  knoepfe('wahl-bezug', BEZUEGE.map(b => [b.key, b.ohneTonart ? b.label : `${b.namen[wahl.tonart]}-${b.label}`]), wahl.bezug, 'bezug');
   document.getElementById('tonart-sel').innerHTML = bezug().namen.map((n, i) =>
     `<option value="${i}"${i === wahl.tonart ? ' selected' : ''}>${wahl.bezug === 'moll' ? n + 'm' : n}</option>`).join('');
   knoepfe('wahl-akkord', liste.map((a, i) => [i, `${a.zusatz}<small>${a.stufen.map(ivDisp).join(' ')}</small>`]), wahl.akkord, 'akkord', 'akkord-btn');
