@@ -11,7 +11,7 @@ Persönliche Web-App zum strukturierten Gitarre-Üben – mit Akkord-Trainer, Sk
 | **Übungsplan** (`index.html`) | Startseite, Einstieg in alle Kategorien |
 | **Akkord-Bandit** (`akkord-bandit.html`) | Slot-Maschine: zieht zufällig Akkordtyp + Grundton (Dom7, Maj7, Moll7, Moll7♭5, Dim7) und zeigt den Griff auf dem Griffbrett |
 | **Griffbrett-Widget** (`akkord_griffbrett.html`) | Interaktives Griffbrett, per `iframe` + `postMessage` im Bandit eingebunden |
-| **Akkorde** (`ueben/akkorde.html`) | *Platzhalter – noch in Arbeit* |
+| **Akkorde** (`ueben/akkorde.html`) | Griffbilder als Punkte auf dem Griffbrett, nach Gruppen sortiert |
 | **Skalen** (`ueben/skalen.html`) | *Platzhalter – noch in Arbeit* |
 | **Sequenzen** (`ueben/sequenzen.html`) | Eigene Abhak-Listen für strukturiertes Üben |
 | **Fortschritt** (`fortschritt.html`) | Zeigt pro Akkordtyp × Grundton, wie oft geübt wurde (Rundenbalken je 100 Wiederholungen) |

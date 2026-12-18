@@ -5,6 +5,41 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Akkorde – Gitarrenübungen</title>
   <link rel="stylesheet" href="../assets/style.css">
+  <style>
+    .auswahl {
+      display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 0.9rem;
+      align-items: center; margin-bottom: 1rem;
+    }
+    .auswahl-label { font-size: 0.75rem; color: var(--text3); text-transform: uppercase; letter-spacing: 0.04em; }
+    .auswahl-reihe { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+    .wahl-btn { border-color: var(--border); }
+    .wahl-btn.aktiv { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .fb-card { padding: 1rem 1rem 0.8rem; }
+    .fb-kopf {
+      display: flex; align-items: baseline; gap: 0.75rem; flex-wrap: wrap;
+      margin-bottom: 0.6rem;
+    }
+    .fb-name { font-family: 'Fraunces', serif; font-size: 1.4rem; color: var(--text); }
+    .fb-info { font-size: 0.8rem; color: var(--text2); }
+    .fb-scroll { overflow-x: auto; }
+    #griffbrett { display: block; width: 100%; min-width: 560px; height: auto; }
+
+    #griffbrett .sattel  { fill: var(--text2); }
+    #griffbrett .bund    { stroke: var(--border2); stroke-width: 1; }
+    #griffbrett .saite   { stroke: var(--text2); opacity: 0.55; }
+    #griffbrett .inlay   { fill: var(--border); }
+    #griffbrett .bundnr  { fill: var(--text3); font-size: 9px; }
+    #griffbrett .saitenname { fill: var(--text2); font-size: 10px; font-weight: 600; }
+    #griffbrett .leer    { fill: var(--bg); stroke: var(--accent); stroke-width: 1.6; }
+    #griffbrett .leer-text { fill: var(--accent); font-size: 9px; font-weight: 600; }
+    #griffbrett .stumm   { fill: var(--accent3); font-size: 12px; font-weight: 600; }
+    #griffbrett .punkt   { fill: var(--accent); }
+    #griffbrett .punkt-text { fill: #fff; font-size: 10px; font-weight: 600; }
+
+    .beschriftung-wahl { display: flex; gap: 0.3rem; margin-left: auto; }
+    .beschriftung-wahl .aktiv { background: var(--surface2); color: var(--text); }
+  </style>
 </head>
 <body>
 
@@ -19,14 +54,202 @@
   <div class="container">
     <div class="page-hero">
       <h1 class="page-hero-title">Akkorde</h1>
-      <p class="page-hero-subtitle">Grifftabellen und Wechselübungen</p>
+      <p class="page-hero-subtitle">Griffbilder auf dem Griffbrett</p>
     </div>
-    <div class="coming-soon">
-      <span style="font-size:2rem;display:block;margin-bottom:.75rem">🤘</span>
-      <p style="color:var(--text2);font-size:.9rem">Diese Seite ist noch in Arbeit.</p>
+
+    <div class="auswahl">
+      <span class="auswahl-label">Akkord</span>    <div class="auswahl-reihe" id="wahl-akkord"></div>
+      <span class="auswahl-label">Voicing</span>   <div class="auswahl-reihe" id="wahl-voicing"></div>
+      <span class="auswahl-label">Saiten</span>    <div class="auswahl-reihe" id="wahl-satz"></div>
+      <span class="auswahl-label">Umkehrung</span> <div class="auswahl-reihe" id="wahl-umkehrung"></div>
+    </div>
+
+    <div class="card fb-card">
+      <div class="fb-kopf">
+        <span class="fb-name" id="akkord-name">–</span>
+        <span class="fb-info" id="akkord-info"></span>
+        <div class="beschriftung-wahl">
+          <button class="btn btn-ghost btn-sm" data-beschriftung="stufe">Stufen</button>
+          <button class="btn btn-ghost btn-sm" data-beschriftung="ton">Töne</button>
+        </div>
+      </div>
+      <div class="fb-scroll">
+        <svg id="griffbrett" viewBox="0 0 760 180" role="img" aria-label="Griffbrett"></svg>
+      </div>
     </div>
   </div>
 </main>
+
+<script>
+// Pro Akkord nur die Töne: Stufe und Halbtonabstand zum Grundton, von unten nach oben.
+// Alle Griffe (Voicing × Saitensatz × Umkehrung) werden daraus berechnet.
+const AKKORDE = [
+  { name: 'C6', grundton: 'C', stufen: ['1', '3', '5', '6'], halbtoene: [0, 4, 7, 9] },
+];
+
+// gedroppt: Indizes der engen Lage (0 = tiefster Ton), die eine Oktave tiefer wandern.
+// Drop 2 = zweithöchste Stimme, Drop 3 = dritthöchste, Drop 2+4 = zweit- und vierthöchste.
+const VOICINGS = [
+  { key: 'eng',    label: 'Enge Lage', gedroppt: [],     saetze: [[0, 1, 2, 3], [1, 2, 3, 4], [2, 3, 4, 5]] },
+  { key: 'drop2',  label: 'Drop 2',    gedroppt: [2],    saetze: [[0, 1, 2, 3], [1, 2, 3, 4], [2, 3, 4, 5]] },
+  { key: 'drop3',  label: 'Drop 3',    gedroppt: [1],    saetze: [[0, 2, 3, 4], [1, 3, 4, 5]] },
+  { key: 'drop24', label: 'Drop 2+4',  gedroppt: [0, 2], saetze: [[0, 1, 3, 4], [1, 2, 4, 5]] },
+];
+const UMKEHRUNGEN = ['Grundstellung', '1. Umkehrung', '2. Umkehrung', '3. Umkehrung'];
+
+const BUENDE     = 15;
+const SAITEN     = ['E', 'A', 'D', 'G', 'H', 'E'];   // tief → hoch
+const OFFEN_MIDI = [40, 45, 50, 55, 59, 64];
+const NOTEN_HALBTON = { C: 0, Db: 1, D: 2, Eb: 3, E: 4, F: 5, Gb: 6, G: 7, Ab: 8, A: 9, Bb: 10, B: 11 };
+// Schreibweise wie im Griffbrett-Widget des Bandits
+const TOENE = ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
+const STATE_KEY = 'gitueben_akkorde_state';
+
+let wahl = { akkord: 0, voicing: 'eng', satz: 0, umkehrung: 0 };
+let beschriftung = 'stufe';
+
+function satzName(satz) {
+  const frei = [];
+  for (let s = satz[0] + 1; s < satz[satz.length - 1]; s++) if (!satz.includes(s)) frei.push(SAITEN[s]);
+  return satz.map(s => SAITEN[s]).join('') + (frei.length ? ` (${frei.join('')} frei)` : '');
+}
+
+// Liefert { griff, stufen } je Saite (tief-E → hoch-E) oder null, wenn der Griff
+// nicht innerhalb der Bünde 0–BUENDE liegt. Von mehreren passenden Oktaven gilt die tiefste.
+function berechneGriff(akkord, voicing, satz, umkehrung) {
+  const n = akkord.halbtoene.length;
+  const wurzel = NOTEN_HALBTON[akkord.grundton];
+  for (let k = 0; k < n; k++) {
+    // enge Lage, beginnend mit Akkordton k
+    const reihe = [...Array(n).keys()].map(i => (k + i) % n);
+    for (let basis = 24; basis < 100; basis++) {
+      if (basis % 12 !== (wurzel + akkord.halbtoene[reihe[0]]) % 12) continue;
+      const eng = [basis];
+      for (const i of reihe.slice(1)) {
+        let t = eng[eng.length - 1] + 1;
+        while (t % 12 !== (wurzel + akkord.halbtoene[i]) % 12) t++;
+        eng.push(t);
+      }
+      const stimmen = eng
+        .map((t, j) => ({ t: voicing.gedroppt.includes(j) ? t - 12 : t, ton: reihe[j] }))
+        .sort((a, b) => a.t - b.t);
+      if (stimmen[0].ton !== umkehrung) break;   // andere Umkehrung, nächstes k
+      const buende = stimmen.map((st, j) => st.t - OFFEN_MIDI[satz[j]]);
+      if (buende.every(b => b >= 0 && b <= BUENDE)) {
+        const griff = Array(6).fill(null), stufen = Array(6).fill(null);
+        satz.forEach((s, j) => { griff[s] = buende[j]; stufen[s] = akkord.stufen[stimmen[j].ton]; });
+        return { griff, stufen };
+      }
+    }
+  }
+  return null;
+}
+
+function mk(tag, attrs, text) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
+function zeichne(ergebnis) {
+  const svg = document.getElementById('griffbrett');
+  const W = 760, H = 180, L = 34, R = W - 8, T = 18, B = H - 24;
+  const bW = (R - L) / BUENDE;
+  const sH = (B - T) / (SAITEN.length - 1);
+  // Saite 0 (tief-E) unten, wie beim Blick auf die eigene Gitarre
+  const y = s => B - s * sH;
+  const ap = el => svg.appendChild(el);
+  svg.innerHTML = '';
+
+  ap(mk('rect', { x: L - 4, y: T - 2, width: 5, height: B - T + 4, class: 'sattel' }));
+  for (let f = 1; f <= BUENDE; f++) {
+    ap(mk('line', { x1: L + f * bW, y1: T, x2: L + f * bW, y2: B, class: 'bund' }));
+  }
+  for (const f of [3, 5, 7, 9, 12, 15]) {
+    const cx = L + (f - 0.5) * bW;
+    const ys = f === 12 ? [T + 1.5 * sH, T + 3.5 * sH] : [T + 2.5 * sH];
+    ys.forEach(cy => ap(mk('circle', { cx, cy, r: 4, class: 'inlay' })));
+    ap(mk('text', { x: cx, y: B + 16, 'text-anchor': 'middle', class: 'bundnr' }, f));
+  }
+  const dicke = [2.2, 1.9, 1.6, 1.2, 1.0, 0.9];
+  SAITEN.forEach((name, s) => {
+    ap(mk('line', { x1: L - 4, y1: y(s), x2: R, y2: y(s), class: 'saite', 'stroke-width': dicke[s] }));
+    ap(mk('text', { x: 8, y: y(s) + 3.5, 'text-anchor': 'middle', class: 'saitenname' }, name));
+  });
+
+  if (!ergebnis) return;
+  ergebnis.griff.forEach((bund, s) => {
+    const cy = y(s);
+    if (bund === null) {
+      ap(mk('text', { x: L - 14, y: cy + 4, 'text-anchor': 'middle', class: 'stumm' }, '×'));
+      return;
+    }
+    const text = beschriftung === 'ton'
+      ? TOENE[(OFFEN_MIDI[s] + bund) % 12]
+      : ergebnis.stufen[s];
+    if (bund === 0) {
+      ap(mk('circle', { cx: L - 14, cy, r: 8, class: 'leer' }));
+      ap(mk('text', { x: L - 14, y: cy + 3.5, 'text-anchor': 'middle', class: 'leer-text' }, text));
+      return;
+    }
+    const cx = L + (bund - 0.5) * bW;
+    ap(mk('circle', { cx, cy, r: 10, class: 'punkt' }));
+    ap(mk('text', { x: cx, y: cy + 3.5, 'text-anchor': 'middle', class: 'punkt-text' }, text));
+  });
+}
+
+function knoepfe(id, eintraege, aktiv, feld) {
+  document.getElementById(id).innerHTML = eintraege.map(([wert, label]) =>
+    `<button class="btn btn-sm wahl-btn${wert === aktiv ? ' aktiv' : ''}" data-feld="${feld}" data-wert="${wert}">${label}</button>`
+  ).join('');
+}
+
+function aktualisiere() {
+  const akkord  = AKKORDE[wahl.akkord];
+  const voicing = VOICINGS.find(v => v.key === wahl.voicing);
+  if (wahl.satz >= voicing.saetze.length) wahl.satz = 0;
+  const satz = voicing.saetze[wahl.satz];
+
+  knoepfe('wahl-akkord', AKKORDE.map((a, i) => [i, a.name]), wahl.akkord, 'akkord');
+  knoepfe('wahl-voicing', VOICINGS.map(v => [v.key, v.label]), wahl.voicing, 'voicing');
+  knoepfe('wahl-satz', voicing.saetze.map((s, i) => [i, satzName(s)]), wahl.satz, 'satz');
+  knoepfe('wahl-umkehrung', akkord.stufen.map((_, i) => [i, UMKEHRUNGEN[i]]), wahl.umkehrung, 'umkehrung');
+
+  const ergebnis = berechneGriff(akkord, voicing, satz, wahl.umkehrung);
+  document.getElementById('akkord-name').textContent = akkord.name;
+  document.getElementById('akkord-info').textContent = ergebnis
+    ? ergebnis.griff.map(b => b === null ? 'x' : b).join(' ')
+    : `liegt nicht innerhalb der Bünde 0–${BUENDE}`;
+  document.querySelectorAll('[data-beschriftung]').forEach(b =>
+    b.classList.toggle('aktiv', b.dataset.beschriftung === beschriftung));
+  zeichne(ergebnis);
+
+  try { localStorage.setItem(STATE_KEY, JSON.stringify({ ...wahl, beschriftung })); } catch (e) {}
+}
+
+document.querySelector('.auswahl').addEventListener('click', e => {
+  const btn = e.target.closest('.wahl-btn');
+  if (!btn) return;
+  const { feld, wert } = btn.dataset;
+  wahl[feld] = feld === 'voicing' ? wert : Number(wert);
+  aktualisiere();
+});
+
+document.querySelectorAll('[data-beschriftung]').forEach(b =>
+  b.addEventListener('click', () => { beschriftung = b.dataset.beschriftung; aktualisiere(); }));
+
+try {
+  const s = JSON.parse(localStorage.getItem(STATE_KEY) || '{}');
+  if (AKKORDE[s.akkord]) wahl.akkord = s.akkord;
+  if (VOICINGS.some(v => v.key === s.voicing)) wahl.voicing = s.voicing;
+  if (Number.isInteger(s.satz)) wahl.satz = s.satz;
+  if (Number.isInteger(s.umkehrung) && s.umkehrung < AKKORDE[wahl.akkord].stufen.length) wahl.umkehrung = s.umkehrung;
+  if (s.beschriftung === 'ton' || s.beschriftung === 'stufe') beschriftung = s.beschriftung;
+} catch (e) {}
+
+aktualisiere();
+</script>
 
 </body>
 </html>
