@@ -70,6 +70,7 @@
     </div>
 
     <div class="auswahl">
+      <span class="auswahl-label">Bezug</span>     <div class="auswahl-reihe" id="wahl-bezug"></div>
       <span class="auswahl-label">Akkord</span>    <div class="auswahl-reihe" id="wahl-akkord"></div>
       <span class="auswahl-label">Voicing</span>   <div class="auswahl-reihe" id="wahl-voicing"></div>
       <span class="auswahl-label">Saiten</span>    <div class="auswahl-reihe" id="wahl-satz"></div>
@@ -98,11 +99,19 @@
 // Alle Griffe (Voicing × Saitensatz × Umkehrung) werden daraus berechnet.
 const AKKORDE = [
   // Alle Vierklänge aus der Dur-Pentatonik (1 2 3 5 6)
-  { name: 'C6',          grundton: 'C', stufen: ['1', '3', '5', '6'], halbtoene: [0, 4, 7, 9] },
-  { name: 'Cadd9',       grundton: 'C', stufen: ['1', '2', '3', '5'], halbtoene: [0, 2, 4, 7] },
-  { name: 'C6/9 ohne 5', grundton: 'C', stufen: ['1', '2', '3', '6'], halbtoene: [0, 2, 4, 9] },
-  { name: 'C6/9 ohne 3', grundton: 'C', stufen: ['1', '2', '5', '6'], halbtoene: [0, 2, 7, 9] },
-  { name: 'C6/9 ohne 1', grundton: 'C', stufen: ['2', '3', '5', '6'], halbtoene: [2, 4, 7, 9] },
+  { bezug: 'dur',  name: 'C6',          grundton: 'C', stufen: ['1', '3', '5', '6'],    halbtoene: [0, 4, 7, 9] },
+  { bezug: 'dur',  name: 'Cadd9',       grundton: 'C', stufen: ['1', '2', '3', '5'],    halbtoene: [0, 2, 4, 7] },
+  { bezug: 'dur',  name: 'C6/9 ohne 5', grundton: 'C', stufen: ['1', '2', '3', '6'],    halbtoene: [0, 2, 4, 9] },
+  { bezug: 'dur',  name: 'C6/9 ohne 3', grundton: 'C', stufen: ['1', '2', '5', '6'],    halbtoene: [0, 2, 7, 9] },
+  { bezug: 'dur',  name: 'C6/9 ohne 1', grundton: 'C', stufen: ['2', '3', '5', '6'],    halbtoene: [2, 4, 7, 9] },
+
+  // Dieselben Töne bezogen auf A-Moll-Pentatonik (1 b3 4 5 b7), in gleicher
+  // Reihenfolge wie oben, damit der Wechsel Dur ↔ Moll beim selben Klang bleibt
+  { bezug: 'moll', name: 'Am7',         grundton: 'A', stufen: ['1', 'b3', '5', 'b7'],  halbtoene: [0, 3, 7, 10] },
+  { bezug: 'moll', name: 'Am11 ohne 1', grundton: 'A', stufen: ['b3', '4', '5', 'b7'],  halbtoene: [3, 5, 7, 10] },
+  { bezug: 'moll', name: 'Am(add11)',   grundton: 'A', stufen: ['1', 'b3', '4', '5'],   halbtoene: [0, 3, 5, 7] },
+  { bezug: 'moll', name: 'Am11 ohne 5', grundton: 'A', stufen: ['1', 'b3', '4', 'b7'],  halbtoene: [0, 3, 5, 10] },
+  { bezug: 'moll', name: 'A7sus4',      grundton: 'A', stufen: ['1', '4', '5', 'b7'],   halbtoene: [0, 5, 7, 10] },
 ];
 
 // gedroppt: Indizes der engen Lage (0 = tiefster Ton), die eine Oktave tiefer wandern.
@@ -112,6 +121,10 @@ const VOICINGS = [
   { key: 'drop2',  label: 'Drop 2',    gedroppt: [2],    saetze: [[0, 1, 2, 3], [1, 2, 3, 4], [2, 3, 4, 5]] },
   { key: 'drop3',  label: 'Drop 3',    gedroppt: [1],    saetze: [[0, 2, 3, 4], [1, 3, 4, 5]] },
   { key: 'drop24', label: 'Drop 2+4',  gedroppt: [0, 2], saetze: [[0, 1, 3, 4], [1, 2, 4, 5]] },
+];
+const BEZUEGE = [
+  { key: 'dur',  label: 'C-Dur-Pentatonik' },
+  { key: 'moll', label: 'A-Moll-Pentatonik' },
 ];
 const UMKEHRUNGEN = ['Grundstellung', '1. Umkehrung', '2. Umkehrung', '3. Umkehrung'];
 
@@ -148,10 +161,11 @@ function spellNote(rootName, pitchClass, ivStr) {
   return tl + (diff === -1 ? '♭' : diff === 1 ? '♯' : '');
 }
 const ivDisp = iv => iv.replace(/b/g, '♭');
-const STUFEN_NAMEN = { '1': 'Root', '2': 'None', '3': 'Terz', 'b3': 'Terz', '5': 'Quinte', 'b5': 'Quinte', '6': 'Sexte', '7': 'Septime', 'b7': 'Septime', 'bb7': 'Septime' };
+const STUFEN_NAMEN = { '1': 'Root', '2': 'None', '4': 'Quarte', '3': 'Terz', 'b3': 'Terz', '5': 'Quinte', 'b5': 'Quinte', '6': 'Sexte', '7': 'Septime', 'b7': 'Septime', 'bb7': 'Septime' };
 const STATE_KEY = 'gitueben_akkorde_state';
 
-let wahl = { akkord: 0, voicing: 'eng', satz: 0, umkehrung: 0 };
+let wahl = { bezug: 'dur', akkord: 0, voicing: 'eng', satz: 0, umkehrung: 0 };
+const akkordeImBezug = () => AKKORDE.filter(a => a.bezug === wahl.bezug);
 let beschriftung = 'stufe';
 
 function satzName(satz) {
@@ -281,12 +295,15 @@ function knoepfe(id, eintraege, aktiv, feld) {
 }
 
 function aktualisiere() {
-  const akkord  = AKKORDE[wahl.akkord];
+  const liste   = akkordeImBezug();
+  if (wahl.akkord >= liste.length) wahl.akkord = 0;
+  const akkord  = liste[wahl.akkord];
   const voicing = VOICINGS.find(v => v.key === wahl.voicing);
   if (wahl.satz >= voicing.saetze.length) wahl.satz = 0;
   const satz = voicing.saetze[wahl.satz];
 
-  knoepfe('wahl-akkord', AKKORDE.map((a, i) => [i, a.name]), wahl.akkord, 'akkord');
+  knoepfe('wahl-bezug', BEZUEGE.map(b => [b.key, b.label]), wahl.bezug, 'bezug');
+  knoepfe('wahl-akkord', liste.map((a, i) => [i, a.name]), wahl.akkord, 'akkord');
   knoepfe('wahl-voicing', VOICINGS.map(v => [v.key, v.label]), wahl.voicing, 'voicing');
   knoepfe('wahl-satz', voicing.saetze.map((s, i) => [i, satzName(s)]), wahl.satz, 'satz');
   knoepfe('wahl-umkehrung', akkord.stufen.map((_, i) => [i, UMKEHRUNGEN[i]]), wahl.umkehrung, 'umkehrung');
@@ -308,7 +325,7 @@ document.querySelector('.auswahl').addEventListener('click', e => {
   const btn = e.target.closest('.wahl-btn');
   if (!btn) return;
   const { feld, wert } = btn.dataset;
-  wahl[feld] = feld === 'voicing' ? wert : Number(wert);
+  wahl[feld] = feld === 'voicing' || feld === 'bezug' ? wert : Number(wert);
   aktualisiere();
 });
 
@@ -317,10 +334,11 @@ document.querySelectorAll('[data-beschriftung]').forEach(b =>
 
 try {
   const s = JSON.parse(localStorage.getItem(STATE_KEY) || '{}');
-  if (AKKORDE[s.akkord]) wahl.akkord = s.akkord;
+  if (BEZUEGE.some(b => b.key === s.bezug)) wahl.bezug = s.bezug;
+  if (akkordeImBezug()[s.akkord]) wahl.akkord = s.akkord;
   if (VOICINGS.some(v => v.key === s.voicing)) wahl.voicing = s.voicing;
   if (Number.isInteger(s.satz)) wahl.satz = s.satz;
-  if (Number.isInteger(s.umkehrung) && s.umkehrung < AKKORDE[wahl.akkord].stufen.length) wahl.umkehrung = s.umkehrung;
+  if (Number.isInteger(s.umkehrung) && s.umkehrung < akkordeImBezug()[wahl.akkord].stufen.length) wahl.umkehrung = s.umkehrung;
   if (s.beschriftung === 'ton' || s.beschriftung === 'stufe') beschriftung = s.beschriftung;
 } catch (e) {}
 
