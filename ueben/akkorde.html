@@ -69,6 +69,14 @@
     #griffbrett.frei { cursor: crosshair; }
     .beschriftung-wahl #melodie-btn.aktiv { background: #fde7ee; border-color: #C2185B; color: #C2185B; }
     #melodie-loeschen[hidden] { display: none; }
+    .abspielen { display: flex; justify-content: center; align-items: center; gap: 0.35rem; flex-wrap: wrap; margin-top: 10px; }
+    .abspielen .klein { font-size: 12px; color: #777; margin-right: 0.2rem; }
+    .abspielen button {
+      padding: 4px 11px; border-radius: 6px; border: 1px solid #ccc;
+      background: #f5f5f5; color: #333; cursor: pointer; font-size: 12px; font-family: inherit;
+    }
+    .abspielen button:hover:not(:disabled) { background: #e8e8e8; }
+    .abspielen button:disabled { opacity: 0.4; cursor: default; }
     .vorschlag-tip {
       position: absolute; pointer-events: none; z-index: 5; display: none;
       background: #1a1a1a; color: #fff; font-size: 12px; line-height: 1.45;
@@ -128,6 +136,14 @@
       <div class="fb-scroll">
         <svg id="griffbrett" viewBox="0 0 760 162" role="img" aria-label="Griffbrett"></svg>
         <div class="vorschlag-tip" id="vorschlag-tip"></div>
+      </div>
+      <div class="abspielen">
+        <span class="klein">Anhören:</span>
+        <button data-spiel="akkord" title="Akkord anschlagen">▶ Akkord</button>
+        <button data-spiel="arpeggio" title="Akkordtöne nacheinander von tief nach hoch">▶ Arpeggio</button>
+        <button data-spiel="melodie" title="Melodietöne in der Reihenfolge, in der sie gesetzt wurden">▶ Melodie</button>
+        <button data-spiel="beides" title="Akkord anschlagen und die Melodie darüber spielen">▶ Akkord + Melodie</button>
+        <button data-spiel="stopp" title="Wiedergabe anhalten">■</button>
       </div>
       <p class="akkord-desc" id="akkord-info"></p>
     </div>
@@ -362,6 +378,78 @@ let eigene = null;
 // Sie liegen hinter den Akkordpunkten und bleiben beim Akkordwechsel stehen.
 let melodie = [];
 let melodieModus = false;
+
+// ── Anhören ──────────────────────────────────────────────────────
+// Gezupfte Saite nach Karplus-Strong: Rauschimpuls in einer Verzögerungsschleife,
+// die bei jedem Durchlauf geglättet wird. Klingt gitarrenähnlich und braucht keine Samples.
+let audio = null;
+let laufendeQuellen = [];
+const klangCache = new Map();
+// Griffe des gerade gezeigten Bilds (je Bund pro Saite), von aktualisiere() gesetzt
+let gezeigteGriffe = [];
+
+function klangPuffer(midi) {
+  if (klangCache.has(midi)) return klangCache.get(midi);
+  const sr = audio.sampleRate, dauer = 2.5;
+  const puffer = audio.createBuffer(1, Math.floor(sr * dauer), sr);
+  const y = puffer.getChannelData(0);
+  // Schleifenlänge = Periode; die Mittelung verzögert um einen halben Takt, der Rest
+  // wird linear interpoliert, damit auch hohe Töne nicht verstimmt sind
+  const D = sr / (440 * Math.pow(2, (midi - 69) / 12)) - 0.5;
+  const N = Math.floor(D), fr = D - N;
+  for (let i = 0; i <= N + 1; i++) y[i] = Math.random() * 2 - 1;
+  const mittel = k => 0.5 * (y[k] + y[k - 1]);
+  for (let i = N + 2; i < y.length; i++) y[i] = 0.996 * ((1 - fr) * mittel(i - N) + fr * mittel(i - N - 1));
+  klangCache.set(midi, puffer);
+  return puffer;
+}
+
+function spieleTon(midi, start, lautstaerke = 0.35) {
+  const quelle = audio.createBufferSource();
+  quelle.buffer = klangPuffer(midi);
+  const gain = audio.createGain();
+  gain.gain.value = lautstaerke;
+  quelle.connect(gain).connect(audio.destination);
+  quelle.start(start);
+  laufendeQuellen.push(quelle);
+}
+
+function stoppe() {
+  laufendeQuellen.forEach(q => { try { q.stop(); } catch (e) {} });
+  laufendeQuellen = [];
+}
+
+function abspielKnoepfe() {
+  const an = { akkord: gezeigteGriffe.length, arpeggio: gezeigteGriffe.length, melodie: melodie.length,
+               beides: melodie.length, stopp: true };
+  document.querySelectorAll('[data-spiel]').forEach(b => { b.disabled = !an[b.dataset.spiel]; });
+}
+
+const griffMidi = griff => griff.map((b, s) => b === null ? null : OFFEN_MIDI[s] + b).filter(m => m !== null);
+
+// Liefert die Endzeit, damit mehrere Griffe (bei „Alle“) nacheinander klingen
+function schlageAn(midis, start, arpeggio) {
+  midis.forEach((m, i) => spieleTon(m, start + i * (arpeggio ? 0.3 : 0.03), arpeggio ? 0.4 : 0.3));
+  return start + (arpeggio ? midis.length * 0.3 + 0.5 : 1.4);
+}
+
+function spiele(art) {
+  if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+  if (audio.state === 'suspended') audio.resume();
+  stoppe();
+  if (art === 'stopp') return;
+  let t = audio.currentTime + 0.05;
+  if (art === 'akkord' || art === 'arpeggio') {
+    for (const griff of gezeigteGriffe) t = schlageAn(griffMidi(griff), t, art === 'arpeggio');
+    return;
+  }
+  if (art === 'beides' && gezeigteGriffe.length) {
+    // nur der erste Griff als Begleitung, leiser, damit die Melodie vorne bleibt
+    griffMidi(gezeigteGriffe[0]).forEach((m, i) => spieleTon(m, t + i * 0.03, 0.22));
+    t += 0.15;
+  }
+  melodie.forEach((m, i) => spieleTon(OFFEN_MIDI[m.s] + m.b, t + i * 0.45, 0.45));
+}
 const MELODIE_FARBE = { fill: '#FAD4E0', stroke: '#C2185B', txt: '#880E4F' };
 
 // Stufen der Melodie beziehen sich auf den Grundton des gezeigten Akkords
@@ -527,6 +615,8 @@ function aktualisiere() {
     document.getElementById('akkord-info').textContent = vorschlagText(toene, false);
     document.getElementById('legende').innerHTML = '';
     melodieLegende();
+    gezeigteGriffe = eigene.some(b => b !== null) ? [eigene] : [];
+    abspielKnoepfe();
     zeichne([], akkord);
     speichere();
     return;
@@ -543,6 +633,8 @@ function aktualisiere() {
     : `${akkord.name} · ${voicing.label} · ${UMKEHRUNGEN[wahl.umkehrung]} · Saiten ${satzName(satz)} · ${griffText(griffe[0])}`;
   zeigeLegende(akkord);
   melodieLegende();
+  gezeigteGriffe = griffe.filter(g => g.ergebnis).map(g => g.ergebnis.griff);
+  abspielKnoepfe();
   zeichne(griffe, akkord);
   speichere();
 }
@@ -578,6 +670,10 @@ document.getElementById('leer-btn').addEventListener('click', () => {
   eigene = Array(6).fill(null);
   melodieModus = false;
   aktualisiere();
+});
+document.querySelector('.abspielen').addEventListener('click', e => {
+  const btn = e.target.closest('[data-spiel]');
+  if (btn) spiele(btn.dataset.spiel);
 });
 document.getElementById('melodie-btn').addEventListener('click', () => {
   melodieModus = !melodieModus;
