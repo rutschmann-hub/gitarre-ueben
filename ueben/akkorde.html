@@ -579,8 +579,13 @@ function knoepfe(id, eintraege, aktiv, feld, klasse = '') {
   ).join('');
 }
 const umkStil = u => `--umk-txt:${VOICING_COLORS[u].txt};--umk-stroke:${VOICING_COLORS[u].stroke};--umk-hl:${VOICING_COLORS[u].hl}`;
-// Stufenfolge von unten nach oben, beginnend mit dem Basston der Umkehrung
-const stufenfolge = (akkord, u) => akkord.stufen.map((_, i) => ivDisp(akkord.stufen[(u + i) % akkord.stufen.length])).join(' ');
+// Stufenfolge von tief nach hoch, wie sie im gewählten Voicing tatsächlich auf den Saiten liegt.
+// Liegt der Griff außerhalb des Griffbretts, die Reihenfolge der engen Lage ab dem Basston.
+function stufenfolge(akkord, voicing, satz, u) {
+  const r = berechneGriff(akkord, voicing, satz, u);
+  if (r) return satz.map(s => ivDisp(r.stufen[s])).join(' ');
+  return akkord.stufen.map((_, i) => ivDisp(akkord.stufen[(u + i) % akkord.stufen.length])).join(' ');
+}
 
 function aktualisiere() {
   const liste   = akkordeImBezug();
@@ -596,7 +601,7 @@ function aktualisiere() {
   knoepfe('wahl-akkord', liste.map((a, i) => [i, `${a.zusatz}<small>${a.stufen.map(ivDisp).join(' ')}</small>`]), wahl.akkord, 'akkord', 'akkord-btn');
   knoepfe('wahl-voicing', VOICINGS.map(v => [v.key, v.label]), wahl.voicing, 'voicing');
   knoepfe('wahl-satz', voicing.saetze.map((s, i) => [i, satzName(s)]), wahl.satz, 'satz');
-  knoepfe('wahl-umkehrung', [...akkord.stufen.map((_, u) => [u, stufenfolge(akkord, u), umkStil(u)]), ['alle', 'Alle']], wahl.umkehrung, 'umkehrung');
+  knoepfe('wahl-umkehrung', [...akkord.stufen.map((_, u) => [u, stufenfolge(akkord, voicing, satz, u), umkStil(u)]), ['alle', 'Alle']], wahl.umkehrung, 'umkehrung');
   document.querySelectorAll('#wahl-umkehrung .wahl-btn').forEach((b, u) => {
     if (b.dataset.wert !== 'alle') { b.classList.add('umk-btn'); b.title = UMKEHRUNGEN[u]; }
   });
