@@ -64,6 +64,17 @@
       padding: 4px 11px; border-radius: 6px; border: 1px solid #ccc;
       background: #f5f5f5; color: #555; cursor: pointer; font-size: 12px; font-family: inherit;
     }
+    .beschriftung-wahl .trenner { width: 1px; background: #ddd; margin: 0 0.2rem; }
+    .fb-scroll { position: relative; }
+    #griffbrett.frei { cursor: crosshair; }
+    .vorschlag-tip {
+      position: absolute; pointer-events: none; z-index: 5; display: none;
+      background: #1a1a1a; color: #fff; font-size: 12px; line-height: 1.45;
+      padding: 6px 10px; border-radius: 6px; max-width: 260px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+    }
+    .vorschlag-tip b { font-size: 14px; }
+    .vorschlag-tip .klein { color: #bbb; font-size: 11px; }
     .beschriftung-wahl button.aktiv { background: #e6effa; border-color: #185FA5; color: #185FA5; font-weight: 600; }
   </style>
 </head>
@@ -106,10 +117,13 @@
         <div class="beschriftung-wahl">
           <button data-beschriftung="stufe">Stufen</button>
           <button data-beschriftung="ton">Töne</button>
+          <span class="trenner"></span>
+          <button id="leer-btn" title="Leeres Griffbrett – Töne per Klick setzen, Klick auf einen gesetzten Ton entfernt ihn">Leeres Griffbrett</button>
         </div>
       </div>
       <div class="fb-scroll">
         <svg id="griffbrett" viewBox="0 0 760 162" role="img" aria-label="Griffbrett"></svg>
+        <div class="vorschlag-tip" id="vorschlag-tip"></div>
       </div>
       <p class="akkord-desc" id="akkord-info"></p>
     </div>
@@ -248,12 +262,13 @@ function tx(content, x, y, fs, fill, anchor) {
 // Maße und Zeichenweise wie im Widget; L etwas größer, damit links vom Sattel
 // Platz für leere und gedämpfte Saiten ist.
 // griffe: [{ ergebnis, u }] – bei „Alle“ alle vier Umkehrungen, jede in ihrer Farbe
+const W = 760, H = 162, L = 40, R = W - 4, T = 16, B = H - 14, SC = 6;
+const fW = (R - L) / BUENDE;
+const sH = (B - T) / (SC - 1);
+const zeile = s => SC - 1 - s;   // Saite 0 = tief-E, im Bild unten
+
 function zeichne(griffe, akkord) {
   const svg = document.getElementById('griffbrett');
-  const W = 760, H = 162, L = 40, R = W - 4, T = 16, B = H - 14, SC = 6;
-  const fW = (R - L) / BUENDE;
-  const sH = (B - T) / (SC - 1);
-  const zeile = s => SC - 1 - s;   // Saite 0 = tief-E, im Bild unten
   const ap = e => svg.appendChild(e);
   const C = fbColors();
   svg.innerHTML = '';
@@ -279,6 +294,8 @@ function zeichne(griffe, akkord) {
     t.setAttribute('font-weight', '600');
     ap(t);
   });
+
+  if (eigene) { zeichneEigene(ap, C); return; }
 
   griffe = griffe.filter(g => g.ergebnis);
   if (!griffe.length) return;
@@ -330,6 +347,99 @@ function zeigeLegende(akkord) {
     </span>`).join('');
 }
 
+// ── Eigene Töne und Akkorderkennung ──────────────────────────────
+// eigene: null = Griffbilder aus der Auswahl, sonst Bund je Saite (null = nicht gespielt)
+let eigene = null;
+
+// Halbtonabstände zum Grundton → Namenszusatz. Reihenfolge = Rang bei gleichwertigen Treffern.
+const AKKORD_TYPEN = [
+  [[0, 4, 7], ''], [[0, 3, 7], 'm'], [[0, 3, 6], 'dim'], [[0, 4, 8], 'aug'],
+  [[0, 2, 7], 'sus2'], [[0, 5, 7], 'sus4'], [[0, 7], '5'],
+  [[0, 4, 7, 9], '6'], [[0, 3, 7, 9], 'm6'], [[0, 4, 7, 10], '7'], [[0, 4, 7, 11], 'maj7'],
+  [[0, 3, 7, 10], 'm7'], [[0, 3, 7, 11], 'm(maj7)'], [[0, 3, 6, 10], 'm7♭5'], [[0, 3, 6, 9], 'dim7'],
+  [[0, 4, 8, 10], '7♯5'], [[0, 4, 6, 10], '7♭5'], [[0, 5, 7, 10], '7sus4'], [[0, 2, 7, 10], '7sus2'],
+  [[0, 2, 4, 7], 'add9'], [[0, 2, 3, 7], 'm(add9)'], [[0, 3, 5, 7], 'm(add11)'], [[0, 4, 5, 7], 'add11'],
+  [[0, 4, 10], '7 ohne 5'], [[0, 4, 11], 'maj7 ohne 5'], [[0, 3, 10], 'm7 ohne 5'],
+  [[0, 2, 4, 9], '6/9 ohne 5'], [[0, 2, 7, 9], '6/9 ohne 3'], [[0, 3, 5, 10], 'm11 ohne 5'],
+  [[0, 2, 4, 7, 9], '6/9'], [[0, 2, 4, 7, 10], '9'], [[0, 2, 4, 7, 11], 'maj9'], [[0, 2, 3, 7, 10], 'm9'],
+  [[0, 3, 5, 7, 10], 'm11'], [[0, 2, 3, 7, 9], 'm6/9'],
+  // ohne Grundton (wie in der Pentatonik-Auswahl)
+  [[2, 4, 7, 9], '6/9 ohne 1'], [[3, 5, 7, 10], 'm11 ohne 1'],
+].map(([ht, zusatz], rang) => ({ key: ht.join(','), zusatz, rang, mitGrundton: ht.includes(0) }));
+const INTERVALLE = ['Prime', 'kleine Sekunde', 'große Sekunde', 'kleine Terz', 'große Terz', 'Quarte',
+  'Tritonus', 'Quinte', 'kleine Sexte', 'große Sexte', 'kleine Septime', 'große Septime'];
+const STUFE_VON_HALBTON = ['1', '♭9', '9', '♭3', '3', '11', '♭5', '5', '♯5', '6', '♭7', '7'];
+
+function eigeneToene() {
+  return eigene.map((b, s) => b === null ? null : { s, b, midi: OFFEN_MIDI[s] + b, pc: (OFFEN_MIDI[s] + b) % 12 })
+    .filter(Boolean);
+}
+
+// Liefert { vorschlaege: [{ name, wurzel }], pentatonik: [...], intervall }
+function erkenne(toene) {
+  const pcs = [...new Set(toene.map(t => t.pc))];
+  if (!toene.length) return { vorschlaege: [], pentatonik: [] };
+  const bass = toene.reduce((a, t) => t.midi < a.midi ? t : a).pc;
+  const vorschlaege = [];
+  for (let wurzel = 0; wurzel < 12; wurzel++) {
+    const key = pcs.map(pc => (pc - wurzel + 12) % 12).sort((a, b) => a - b).join(',');
+    for (const typ of AKKORD_TYPEN.filter(t => t.key === key)) {
+      const slash = bass !== wurzel ? '/' + NOTEN_B[bass] : '';
+      // Grundton im Bass zuerst, dann Grundton enthalten, dann grundtonlose Deutungen
+      const prio = !typ.mitGrundton ? 2 : bass === wurzel ? 0 : 1;
+      vorschlaege.push({ name: NOTEN_B[wurzel] + typ.zusatz + slash, wurzel, sort: prio * 100 + typ.rang });
+    }
+  }
+  vorschlaege.sort((a, b) => a.sort - b.sort);
+  const pentatonik = [];
+  for (let t = 0; t < 12; t++) {
+    const skala = [0, 2, 4, 7, 9].map(h => (t + h) % 12);
+    // erst ab drei Tönen aussagekräftig, sonst passen fast alle Tonarten
+    if (pcs.length >= 3 && pcs.every(pc => skala.includes(pc)))
+      pentatonik.push(`${BEZUEGE[0].namen[t]}-Dur / ${BEZUEGE[1].namen[t]}-Moll`);
+  }
+  const intervall = pcs.length === 2 ? INTERVALLE[(pcs[1] - pcs[0] + 12) % 12 <= 6
+    ? (pcs[1] - pcs[0] + 12) % 12 : (pcs[0] - pcs[1] + 12) % 12] : null;
+  return { vorschlaege, pentatonik, intervall };
+}
+
+function zeichneEigene(ap, C) {
+  const toene = eigeneToene();
+  const { vorschlaege } = erkenne(toene);
+  // Stufen beziehen sich auf den ersten Vorschlag, sonst auf den Basston
+  const bezugTon = vorschlaege.length ? vorschlaege[0].wurzel
+    : toene.length ? toene.reduce((a, t) => t.midi < a.midi ? t : a).pc : 0;
+  const col = { fill: '#e2e2e2', stroke: '#444', txt: '#1a1a1a' };
+  for (const t of toene) {
+    const cy = T + zeile(t.s) * sH;
+    const cx = t.b === 0 ? L - 16 : L + (t.b - 0.5) * fW;
+    const ht = (t.pc - bezugTon + 12) % 12;
+    const lbl = beschriftung === 'ton' ? NOTEN_B[t.pc] : STUFE_VON_HALBTON[ht];
+    ap(mk('circle', { cx, cy, r: 8, fill: t.b === 0 ? '#fff' : col.fill,
+      stroke: col.stroke, 'stroke-width': ht === 0 && vorschlaege.length ? 2.8 : 1.5 }));
+    const fs = lbl.length > 2 ? 7.5 : lbl.length > 1 ? 8.5 : 9.5;
+    const tl = tx(lbl, cx, cy + 3.5, fs, col.txt, 'middle');
+    tl.setAttribute('font-weight', '500');
+    ap(tl);
+  }
+}
+
+function vorschlagText(toene, html) {
+  const { vorschlaege, pentatonik, intervall } = erkenne(toene);
+  if (!toene.length) return html ? 'Klicke auf das Griffbrett, um Töne zu setzen' : 'Leeres Griffbrett – Töne per Klick setzen';
+  const namen = vorschlaege.slice(0, 6).map(v => v.name);
+  if (html) {
+    let t = namen.length
+      ? `<b>${namen[0]}</b>${namen.length > 1 ? '<br>oder ' + namen.slice(1).join(', ') : ''}`
+      : intervall ? `<b>${intervall}</b>` : toene.length === 1 ? `<b>${NOTEN_B[toene[0].pc]}</b>` : 'kein bekannter Akkord';
+    if (pentatonik.length) t += `<br><span class="klein">aus ${pentatonik.join(', ')}-Pentatonik</span>`;
+    return t;
+  }
+  const griff = eigene.map(b => b === null ? 'x' : b).join(' ');
+  return `Eigene Töne · ${griff} · ` + (namen.length ? 'könnte sein: ' + namen.join(', ')
+    : intervall || (toene.length === 1 ? NOTEN_B[toene[0].pc] : 'kein bekannter Akkord'));
+}
+
 function knoepfe(id, eintraege, aktiv, feld, klasse = '') {
   document.getElementById(id).innerHTML = eintraege.map(([wert, label, stil = '']) =>
     `<button class="btn btn-sm wahl-btn ${klasse}${wert === aktiv ? ' aktiv' : ''}" data-feld="${feld}" data-wert="${wert}" style="${stil}">${label}</button>`
@@ -358,6 +468,22 @@ function aktualisiere() {
     if (b.dataset.wert !== 'alle') { b.classList.add('umk-btn'); b.title = UMKEHRUNGEN[u]; }
   });
 
+  document.querySelectorAll('[data-beschriftung]').forEach(b =>
+    b.classList.toggle('aktiv', b.dataset.beschriftung === beschriftung));
+  document.getElementById('leer-btn').classList.toggle('aktiv', !!eigene);
+  document.getElementById('griffbrett').classList.toggle('frei', !!eigene);
+
+  if (eigene) {
+    const toene = eigeneToene();
+    const v = erkenne(toene).vorschlaege;
+    document.getElementById('akkord-name').textContent = v.length ? v[0].name : 'Eigene Töne';
+    document.getElementById('akkord-info').textContent = vorschlagText(toene, false);
+    document.getElementById('legende').innerHTML = '';
+    zeichne([], akkord);
+    speichere();
+    return;
+  }
+
   const umk = wahl.umkehrung === 'alle' ? akkord.stufen.map((_, u) => u) : [wahl.umkehrung];
   const griffe = umk.map(u => ({ u, ergebnis: berechneGriff(akkord, voicing, satz, u) }));
   const griffText = g => g.ergebnis
@@ -368,17 +494,19 @@ function aktualisiere() {
     ? `${akkord.name} · ${voicing.label} · Saiten ${satzName(satz)} · ` + griffe.map(g => `${g.u === 0 ? 'Gr.' : g.u + '. Umk.'} ${griffText(g)}`).join(' | ')
     : `${akkord.name} · ${voicing.label} · ${UMKEHRUNGEN[wahl.umkehrung]} · Saiten ${satzName(satz)} · ${griffText(griffe[0])}`;
   zeigeLegende(akkord);
-  document.querySelectorAll('[data-beschriftung]').forEach(b =>
-    b.classList.toggle('aktiv', b.dataset.beschriftung === beschriftung));
   zeichne(griffe, akkord);
+  speichere();
+}
 
-  try { localStorage.setItem(STATE_KEY, JSON.stringify({ ...wahl, beschriftung })); } catch (e) {}
+function speichere() {
+  try { localStorage.setItem(STATE_KEY, JSON.stringify({ ...wahl, beschriftung, eigene })); } catch (e) {}
 }
 
 document.querySelector('.auswahl').addEventListener('click', e => {
   const btn = e.target.closest('.wahl-btn');
   if (!btn) return;
   const { feld, wert } = btn.dataset;
+  eigene = null;
   if (feld === 'tonart-schritt') {
     wahl.tonart = (wahl.tonart + Number(wert) + 12) % 12;
     aktualisiere();
@@ -389,6 +517,7 @@ document.querySelector('.auswahl').addEventListener('click', e => {
 });
 
 document.getElementById('tonart-sel').addEventListener('change', e => {
+  eigene = null;
   wahl.tonart = Number(e.target.value);
   aktualisiere();
 });
@@ -396,8 +525,49 @@ document.getElementById('tonart-sel').addEventListener('change', e => {
 document.querySelectorAll('[data-beschriftung]').forEach(b =>
   b.addEventListener('click', () => { beschriftung = b.dataset.beschriftung; aktualisiere(); }));
 
+document.getElementById('leer-btn').addEventListener('click', () => {
+  eigene = Array(6).fill(null);
+  aktualisiere();
+});
+
+// Mausposition → { s, b }: Saite (0 = tief-E) und Bund (0 = leere Saite links vom Sattel)
+function position(e) {
+  const svg = document.getElementById('griffbrett');
+  const r = svg.getBoundingClientRect();
+  const px = (e.clientX - r.left) / r.width * W;
+  const py = (e.clientY - r.top) / r.height * H;
+  if (px < L - 30 || px > R || py < T - sH / 2 || py > B + sH / 2) return null;
+  const b = px < L ? 0 : Math.min(BUENDE, Math.floor((px - L) / fW) + 1);
+  return { s: SC - 1 - Math.round((py - T) / sH), b };
+}
+
+const griffbrettEl = document.getElementById('griffbrett');
+const tipEl = document.getElementById('vorschlag-tip');
+griffbrettEl.addEventListener('click', e => {
+  if (!eigene) return;
+  const p = position(e);
+  if (!p) return;
+  eigene[p.s] = eigene[p.s] === p.b ? null : p.b;   // ein Ton pro Saite
+  aktualisiere();
+  zeigeTip(e);
+});
+function zeigeTip(e) {
+  if (!eigene) { tipEl.style.display = 'none'; return; }
+  const box = tipEl.parentElement.getBoundingClientRect();
+  tipEl.innerHTML = vorschlagText(eigeneToene(), true);
+  tipEl.style.display = 'block';
+  const x = e.clientX - box.left + tipEl.parentElement.scrollLeft;
+  const links = x + 16 + tipEl.offsetWidth > box.width + tipEl.parentElement.scrollLeft;
+  tipEl.style.left = (links ? x - 16 - tipEl.offsetWidth : x + 16) + 'px';
+  tipEl.style.top = Math.max(0, e.clientY - box.top - tipEl.offsetHeight - 8) + 'px';
+}
+griffbrettEl.addEventListener('mousemove', zeigeTip);
+griffbrettEl.addEventListener('mouseleave', () => { tipEl.style.display = 'none'; });
+
 try {
   const s = JSON.parse(localStorage.getItem(STATE_KEY) || '{}');
+  if (Array.isArray(s.eigene) && s.eigene.length === 6 &&
+      s.eigene.every(b => b === null || (Number.isInteger(b) && b >= 0 && b <= BUENDE))) eigene = s.eigene;
   if (BEZUEGE.some(b => b.key === s.bezug)) wahl.bezug = s.bezug;
   if (Number.isInteger(s.tonart) && s.tonart >= 0 && s.tonart < 12) wahl.tonart = s.tonart;
   if (akkordeImBezug()[s.akkord]) wahl.akkord = s.akkord;
