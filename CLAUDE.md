@@ -17,7 +17,7 @@ Gitarren-Übungs-App, live unter https://rutschmann-hub.github.io/gitarre-ueben/
 | `akkord_griffbrett.html` | Griffbrett-Widget (als iframe in Bandit eingebunden) |
 | `fortschritt.html` | Geübt-Zähler pro Akkordtyp × Tonart (Sheet-Sync) |
 | `protokoll.html` | Übungsprotokoll (nur localStorage) |
-| `ueben/akkorde.html` | Akkord-Griffbilder auf einem Griffbrett. `AKKORDE` enthält nur Töne (Stufen + Halbtöne) und den `bezug` (C-Dur- bzw. A-Moll-Pentatonik, gleiche Reihenfolge in beiden); Griffe für enge Lage, Drop 2, Drop 3, Drop 2+4 × Saitensatz × Umkehrung berechnet `berechneGriff()` |
+| `ueben/akkorde.html` | Akkord-Griffbilder auf einem Griffbrett. `AKKORDE` enthält nur Namenszusatz, Töne (Stufen + Halbtöne) und den `bezug` (Dur- bzw. parallele Moll-Pentatonik, gleiche Reihenfolge in beiden); der Grundton kommt aus der gewählten Tonart; Griffe für enge Lage, Drop 2, Drop 3, Drop 2+4 × Saitensatz × Umkehrung berechnet `berechneGriff()` |
 | `ueben/sequenzen.html` | Sequenz-Übungen (Sheet-Sync) |
 | `ueben/skalen.html` | Skalen-Übungen (Platzhalter) |
 | `assets/style.css` | Globales CSS mit CSS-Variablen (Dark-Mode via `prefers-color-scheme`) |
@@ -58,7 +58,7 @@ Lokale localStorage-Keys (nicht überschneiden!):
 - `gitueben_pro_geuebt` – Pfeile-pro-Zähler
 - `gitueben_sequenzen`, `gitueben_sequenzen_dirty` – Sequenzen + „noch nicht hochgeladen“-Flag
 - `gitueben_protokoll` – Übungsprotokoll
-- `gitueben_akkorde_state` – Auswahl (Bezug, Akkord, Voicing, Saitensatz, Umkehrung) + Beschriftung auf der Akkorde-Seite
+- `gitueben_akkorde_state` – Auswahl (Bezug, Tonart, Akkord, Voicing, Saitensatz, Umkehrung) + Beschriftung auf der Akkorde-Seite
 - `akkordGriffbrett.v1` – Griffbrett-Widget-Zustand
 - `gitueben_migrated`, `gitueben_migrated_grundton` – einmalige Migrationen erledigt
 - `gitueben_progress` – Altlast aus dem GitHub-Sync, wird nur noch einmalig für Sequenzen ausgelesen

@@ -6,6 +6,9 @@
   <title>Akkorde – Gitarrenübungen</title>
   <link rel="stylesheet" href="../assets/style.css">
   <style>
+    /* Breite wie auf der Akkord-Bandit-Seite */
+    .container, .app-header-inner { max-width: 1330px; }
+    .auswahl, .fb-card { max-width: 1160px; }
     .auswahl {
       display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 0.9rem;
       align-items: center; margin-bottom: 1rem;
@@ -71,6 +74,7 @@
 
     <div class="auswahl">
       <span class="auswahl-label">Bezug</span>     <div class="auswahl-reihe" id="wahl-bezug"></div>
+      <span class="auswahl-label">Tonart</span>    <div class="auswahl-reihe" id="wahl-tonart"></div>
       <span class="auswahl-label">Akkord</span>    <div class="auswahl-reihe" id="wahl-akkord"></div>
       <span class="auswahl-label">Voicing</span>   <div class="auswahl-reihe" id="wahl-voicing"></div>
       <span class="auswahl-label">Saiten</span>    <div class="auswahl-reihe" id="wahl-satz"></div>
@@ -99,19 +103,19 @@
 // Alle Griffe (Voicing × Saitensatz × Umkehrung) werden daraus berechnet.
 const AKKORDE = [
   // Alle Vierklänge aus der Dur-Pentatonik (1 2 3 5 6)
-  { bezug: 'dur',  name: 'C6',          grundton: 'C', stufen: ['1', '3', '5', '6'],    halbtoene: [0, 4, 7, 9] },
-  { bezug: 'dur',  name: 'Cadd9',       grundton: 'C', stufen: ['1', '2', '3', '5'],    halbtoene: [0, 2, 4, 7] },
-  { bezug: 'dur',  name: 'C6/9 ohne 5', grundton: 'C', stufen: ['1', '2', '3', '6'],    halbtoene: [0, 2, 4, 9] },
-  { bezug: 'dur',  name: 'C6/9 ohne 3', grundton: 'C', stufen: ['1', '2', '5', '6'],    halbtoene: [0, 2, 7, 9] },
-  { bezug: 'dur',  name: 'C6/9 ohne 1', grundton: 'C', stufen: ['2', '3', '5', '6'],    halbtoene: [2, 4, 7, 9] },
+  { bezug: 'dur',  zusatz: '6',          stufen: ['1', '3', '5', '6'],    halbtoene: [0, 4, 7, 9] },
+  { bezug: 'dur',  zusatz: 'add9',       stufen: ['1', '2', '3', '5'],    halbtoene: [0, 2, 4, 7] },
+  { bezug: 'dur',  zusatz: '6/9 ohne 5', stufen: ['1', '2', '3', '6'],    halbtoene: [0, 2, 4, 9] },
+  { bezug: 'dur',  zusatz: '6/9 ohne 3', stufen: ['1', '2', '5', '6'],    halbtoene: [0, 2, 7, 9] },
+  { bezug: 'dur',  zusatz: '6/9 ohne 1', stufen: ['2', '3', '5', '6'],    halbtoene: [2, 4, 7, 9] },
 
-  // Dieselben Töne bezogen auf A-Moll-Pentatonik (1 b3 4 5 b7), in gleicher
+  // Dieselben Töne bezogen auf die parallele Moll-Pentatonik (1 b3 4 5 b7), in gleicher
   // Reihenfolge wie oben, damit der Wechsel Dur ↔ Moll beim selben Klang bleibt
-  { bezug: 'moll', name: 'Am7',         grundton: 'A', stufen: ['1', 'b3', '5', 'b7'],  halbtoene: [0, 3, 7, 10] },
-  { bezug: 'moll', name: 'Am11 ohne 1', grundton: 'A', stufen: ['b3', '4', '5', 'b7'],  halbtoene: [3, 5, 7, 10] },
-  { bezug: 'moll', name: 'Am(add11)',   grundton: 'A', stufen: ['1', 'b3', '4', '5'],   halbtoene: [0, 3, 5, 7] },
-  { bezug: 'moll', name: 'Am11 ohne 5', grundton: 'A', stufen: ['1', 'b3', '4', 'b7'],  halbtoene: [0, 3, 5, 10] },
-  { bezug: 'moll', name: 'A7sus4',      grundton: 'A', stufen: ['1', '4', '5', 'b7'],   halbtoene: [0, 5, 7, 10] },
+  { bezug: 'moll', zusatz: 'm7',         stufen: ['1', 'b3', '5', 'b7'],  halbtoene: [0, 3, 7, 10] },
+  { bezug: 'moll', zusatz: 'm11 ohne 1', stufen: ['b3', '4', '5', 'b7'],  halbtoene: [3, 5, 7, 10] },
+  { bezug: 'moll', zusatz: 'm(add11)',   stufen: ['1', 'b3', '4', '5'],   halbtoene: [0, 3, 5, 7] },
+  { bezug: 'moll', zusatz: 'm11 ohne 5', stufen: ['1', 'b3', '4', 'b7'],  halbtoene: [0, 3, 5, 10] },
+  { bezug: 'moll', zusatz: '7sus4',      stufen: ['1', '4', '5', 'b7'],   halbtoene: [0, 5, 7, 10] },
 ];
 
 // gedroppt: Indizes der engen Lage (0 = tiefster Ton), die eine Oktave tiefer wandern.
@@ -122,16 +126,17 @@ const VOICINGS = [
   { key: 'drop3',  label: 'Drop 3',    gedroppt: [1],    saetze: [[0, 2, 3, 4], [1, 3, 4, 5]] },
   { key: 'drop24', label: 'Drop 2+4',  gedroppt: [0, 2], saetze: [[0, 1, 3, 4], [1, 2, 4, 5]] },
 ];
+// tonart = Halbtöne über C-Dur bzw. A-Moll; derselbe Wert ergibt in Dur und Moll
+// dieselben fünf Töne (C-Dur ↔ A-Moll, D♭-Dur ↔ B♭-Moll …)
 const BEZUEGE = [
-  { key: 'dur',  label: 'C-Dur-Pentatonik' },
-  { key: 'moll', label: 'A-Moll-Pentatonik' },
+  { key: 'dur',  label: 'Dur',  wurzel: 0, namen: ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'] },
+  { key: 'moll', label: 'Moll', wurzel: 9, namen: ['A','B♭','B','C','C♯','D','E♭','E','F','F♯','G','G♯'] },
 ];
 const UMKEHRUNGEN = ['Grundstellung', '1. Umkehrung', '2. Umkehrung', '3. Umkehrung'];
 
 const BUENDE     = 18;
 const SAITEN     = ['E', 'A', 'D', 'G', 'H', 'E'];   // tief → hoch
 const OFFEN_MIDI = [40, 45, 50, 55, 59, 64];
-const NOTEN_HALBTON = { C: 0, Db: 1, D: 2, Eb: 3, E: 4, F: 5, Gb: 6, G: 7, Ab: 8, A: 9, Bb: 10, B: 11 };
 const NOTEN_B = ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
 
 // Aus dem Griffbrett-Widget des Bandits übernommen: Farben je Umkehrung,
@@ -164,8 +169,15 @@ const ivDisp = iv => iv.replace(/b/g, '♭');
 const STUFEN_NAMEN = { '1': 'Root', '2': 'None', '4': 'Quarte', '3': 'Terz', 'b3': 'Terz', '5': 'Quinte', 'b5': 'Quinte', '6': 'Sexte', '7': 'Septime', 'b7': 'Septime', 'bb7': 'Septime' };
 const STATE_KEY = 'gitueben_akkorde_state';
 
-let wahl = { bezug: 'dur', akkord: 0, voicing: 'eng', satz: 0, umkehrung: 0 };
+let wahl = { bezug: 'dur', tonart: 0, akkord: 0, voicing: 'eng', satz: 0, umkehrung: 0 };
 const akkordeImBezug = () => AKKORDE.filter(a => a.bezug === wahl.bezug);
+const bezug = () => BEZUEGE.find(b => b.key === wahl.bezug);
+
+// Akkord-Vorlage in der gewählten Tonart: Name, Grundton (für die Schreibweise) und Tonhöhe
+function inTonart(vorlage) {
+  const grundton = bezug().namen[wahl.tonart];
+  return { ...vorlage, name: grundton + vorlage.zusatz, grundton, wurzel: (bezug().wurzel + wahl.tonart) % 12 };
+}
 let beschriftung = 'stufe';
 
 function satzName(satz) {
@@ -178,7 +190,7 @@ function satzName(satz) {
 // nicht innerhalb der Bünde 0–BUENDE liegt. Von mehreren passenden Oktaven gilt die tiefste.
 function berechneGriff(akkord, voicing, satz, umkehrung) {
   const n = akkord.halbtoene.length;
-  const wurzel = NOTEN_HALBTON[akkord.grundton];
+  const wurzel = akkord.wurzel;
   for (let k = 0; k < n; k++) {
     // enge Lage, beginnend mit Akkordton k
     const reihe = [...Array(n).keys()].map(i => (k + i) % n);
@@ -297,13 +309,14 @@ function knoepfe(id, eintraege, aktiv, feld) {
 function aktualisiere() {
   const liste   = akkordeImBezug();
   if (wahl.akkord >= liste.length) wahl.akkord = 0;
-  const akkord  = liste[wahl.akkord];
+  const akkord  = inTonart(liste[wahl.akkord]);
   const voicing = VOICINGS.find(v => v.key === wahl.voicing);
   if (wahl.satz >= voicing.saetze.length) wahl.satz = 0;
   const satz = voicing.saetze[wahl.satz];
 
-  knoepfe('wahl-bezug', BEZUEGE.map(b => [b.key, b.label]), wahl.bezug, 'bezug');
-  knoepfe('wahl-akkord', liste.map((a, i) => [i, a.name]), wahl.akkord, 'akkord');
+  knoepfe('wahl-bezug', BEZUEGE.map(b => [b.key, `${b.namen[wahl.tonart]}-${b.label}-Pentatonik`]), wahl.bezug, 'bezug');
+  knoepfe('wahl-tonart', bezug().namen.map((n, i) => [i, wahl.bezug === 'moll' ? n + 'm' : n]), wahl.tonart, 'tonart');
+  knoepfe('wahl-akkord', liste.map((a, i) => [i, inTonart(a).name]), wahl.akkord, 'akkord');
   knoepfe('wahl-voicing', VOICINGS.map(v => [v.key, v.label]), wahl.voicing, 'voicing');
   knoepfe('wahl-satz', voicing.saetze.map((s, i) => [i, satzName(s)]), wahl.satz, 'satz');
   knoepfe('wahl-umkehrung', akkord.stufen.map((_, i) => [i, UMKEHRUNGEN[i]]), wahl.umkehrung, 'umkehrung');
@@ -335,6 +348,7 @@ document.querySelectorAll('[data-beschriftung]').forEach(b =>
 try {
   const s = JSON.parse(localStorage.getItem(STATE_KEY) || '{}');
   if (BEZUEGE.some(b => b.key === s.bezug)) wahl.bezug = s.bezug;
+  if (Number.isInteger(s.tonart) && s.tonart >= 0 && s.tonart < 12) wahl.tonart = s.tonart;
   if (akkordeImBezug()[s.akkord]) wahl.akkord = s.akkord;
   if (VOICINGS.some(v => v.key === s.voicing)) wahl.voicing = s.voicing;
   if (Number.isInteger(s.satz)) wahl.satz = s.satz;
