@@ -175,6 +175,12 @@ const AKKORDE = [
   { bezug: 'vierklang', zusatz: 'm7',    stufen: ['1', 'b3', '5', 'b7'],   halbtoene: [0, 3, 7, 10] },
   { bezug: 'vierklang', zusatz: 'm7♭5',  stufen: ['1', 'b3', 'b5', 'b7'],  halbtoene: [0, 3, 6, 10] },
   { bezug: 'vierklang', zusatz: 'dim7',  stufen: ['1', 'b3', 'b5', 'bb7'], halbtoene: [0, 3, 6, 9] },
+
+  // Dreiklänge, Grundton = gewählte Tonart
+  { bezug: 'dreiklang', zusatz: '',    knopf: 'Dur', stufen: ['1', '3', '5'],   halbtoene: [0, 4, 7] },
+  { bezug: 'dreiklang', zusatz: 'm',   knopf: 'Moll', stufen: ['1', 'b3', '5'], halbtoene: [0, 3, 7] },
+  { bezug: 'dreiklang', zusatz: 'dim', stufen: ['1', 'b3', 'b5'],  halbtoene: [0, 3, 6] },
+  { bezug: 'dreiklang', zusatz: 'aug', stufen: ['1', '3', '#5'],   halbtoene: [0, 4, 8] },
 ];
 
 // gedroppt: Indizes der engen Lage (0 = tiefster Ton), die eine Oktave tiefer wandern.
@@ -185,6 +191,15 @@ const VOICINGS = [
   { key: 'drop3',  label: 'Drop 3',    gedroppt: [1],    saetze: [[0, 2, 3, 4], [1, 3, 4, 5]] },
   { key: 'drop24', label: 'Drop 2+4',  gedroppt: [0, 2], saetze: [[0, 1, 3, 4], [1, 2, 4, 5]] },
 ];
+// Dreiklänge: enge Lage auf drei benachbarten Saiten; weite Lage = Drop 2
+// (mittlere Stimme eine Oktave tiefer), dafür wird unten oder oben eine Saite übersprungen –
+// je nach Umkehrung liegt die eine oder die andere Variante bequemer
+const VOICINGS_3 = [
+  { key: 'eng',  label: 'Enge Lage', gedroppt: [],  saetze: [[0, 1, 2], [1, 2, 3], [2, 3, 4], [3, 4, 5]] },
+  { key: 'weit', label: 'Weite Lage', gedroppt: [1],
+    saetze: [[0, 2, 3], [1, 3, 4], [2, 4, 5], [0, 1, 3], [1, 2, 4], [2, 3, 5]] },
+];
+const voicingsFuer = akkord => akkord.stufen.length === 3 ? VOICINGS_3 : VOICINGS;
 // tonart = Halbtöne über C-Dur bzw. A-Moll; derselbe Wert ergibt in Dur und Moll
 // dieselben fünf Töne (C-Dur ↔ A-Moll, D♭-Dur ↔ B♭-Moll …). Bei den Septakkorden
 // ist die Tonart einfach der Grundton.
@@ -192,6 +207,7 @@ const BEZUEGE = [
   { key: 'dur',  label: 'Dur',  wurzel: 0, namen: ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'] },
   { key: 'moll', label: 'Moll', wurzel: 9, namen: ['A','B♭','B','C','C♯','D','E♭','E','F','F♯','G','G♯'] },
   { key: 'vierklang', label: 'Septakkorde', wurzel: 0, namen: ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'], ohneTonart: true },
+  { key: 'dreiklang', label: 'Dreiklänge',  wurzel: 0, namen: ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'], ohneTonart: true },
 ];
 const UMKEHRUNGEN = ['Grundstellung', '1. Umkehrung', '2. Umkehrung', '3. Umkehrung'];
 
@@ -217,18 +233,18 @@ function fbColors() {
 const NOTE_LETTERS = ['C','D','E','F','G','A','B'];
 const LETTER_SEMI  = { C:0, D:2, E:4, F:5, G:7, A:9, B:11 };
 function spellNote(rootName, pitchClass, ivStr) {
-  const deg = parseInt(ivStr.replace(/b/g, ''), 10);
+  const deg = parseInt(ivStr.replace(/[b#]/g, ''), 10);
   const li  = NOTE_LETTERS.indexOf(rootName[0]);
   const tl  = NOTE_LETTERS[(li + (deg - 1)) % 7];
   let diff = pitchClass - LETTER_SEMI[tl];
   diff = ((diff % 12) + 12) % 12;
   if (diff > 6) diff -= 12;
-  // −2 für die verminderte Septime (z. B. B♭♭ in Cdim7)
-  if (diff < -2 || diff > 1) return NOTEN_B[pitchClass];
-  return tl + (diff === -2 ? '♭♭' : diff === -1 ? '♭' : diff === 1 ? '♯' : '');
+  // ±2 für verminderte Septime (B♭♭ in Cdim7) und übermäßige Quinte (F♯♯ in Baug)
+  if (diff < -2 || diff > 2) return NOTEN_B[pitchClass];
+  return tl + (diff === -2 ? '♭♭' : diff === -1 ? '♭' : diff === 1 ? '♯' : diff === 2 ? '♯♯' : '');
 }
-const ivDisp = iv => iv.replace(/b/g, '♭');
-const STUFEN_NAMEN = { '1': 'Root', '2': 'None', '4': 'Quarte', '3': 'Terz', 'b3': 'Terz', '5': 'Quinte', 'b5': 'Quinte', '6': 'Sexte', '7': 'Septime', 'b7': 'Septime', 'bb7': 'Septime' };
+const ivDisp = iv => iv.replace(/b/g, '♭').replace(/#/g, '♯');
+const STUFEN_NAMEN = { '1': 'Root', '2': 'None', '4': 'Quarte', '3': 'Terz', 'b3': 'Terz', '5': 'Quinte', 'b5': 'Quinte', '#5': 'Quinte', '6': 'Sexte', '7': 'Septime', 'b7': 'Septime', 'bb7': 'Septime' };
 const STATE_KEY = 'gitueben_akkorde_state';
 
 let wahl = { bezug: 'dur', tonart: 0, akkord: 0, voicing: 'eng', satz: 0, umkehrung: 0 };
@@ -601,15 +617,19 @@ function aktualisiere() {
   const liste   = akkordeImBezug();
   if (wahl.akkord >= liste.length) wahl.akkord = 0;
   const akkord  = inTonart(liste[wahl.akkord]);
-  const voicing = VOICINGS.find(v => v.key === wahl.voicing);
+  const voicings = voicingsFuer(akkord);
+  // Voicing gibt es für diese Stimmenzahl nicht (z. B. Drop 3 bei Dreiklängen) → enge Lage
+  if (!voicings.some(v => v.key === wahl.voicing)) wahl.voicing = 'eng';
+  const voicing = voicings.find(v => v.key === wahl.voicing);
   if (wahl.satz >= voicing.saetze.length) wahl.satz = 0;
+  if (wahl.umkehrung !== 'alle' && wahl.umkehrung >= akkord.stufen.length) wahl.umkehrung = 0;
   const satz = voicing.saetze[wahl.satz];
 
   knoepfe('wahl-bezug', BEZUEGE.map(b => [b.key, b.ohneTonart ? b.label : `${b.namen[wahl.tonart]}-${b.label}`]), wahl.bezug, 'bezug');
   document.getElementById('tonart-sel').innerHTML = bezug().namen.map((n, i) =>
     `<option value="${i}"${i === wahl.tonart ? ' selected' : ''}>${wahl.bezug === 'moll' ? n + 'm' : n}</option>`).join('');
-  knoepfe('wahl-akkord', liste.map((a, i) => [i, `${a.zusatz}<small>${a.stufen.map(ivDisp).join(' ')}</small>`]), wahl.akkord, 'akkord', 'akkord-btn');
-  knoepfe('wahl-voicing', VOICINGS.map(v => [v.key, v.label]), wahl.voicing, 'voicing');
+  knoepfe('wahl-akkord', liste.map((a, i) => [i, `${a.knopf || a.zusatz}<small>${a.stufen.map(ivDisp).join(' ')}</small>`]), wahl.akkord, 'akkord', 'akkord-btn');
+  knoepfe('wahl-voicing', voicings.map(v => [v.key, v.label]), wahl.voicing, 'voicing');
   knoepfe('wahl-satz', voicing.saetze.map((s, i) => [i, satzName(s)]), wahl.satz, 'satz');
   knoepfe('wahl-umkehrung', [...akkord.stufen.map((_, u) => [u, stufenfolge(akkord, voicing, satz, u), umkStil(u)]), ['alle', 'Alle']], wahl.umkehrung, 'umkehrung');
   document.querySelectorAll('#wahl-umkehrung .wahl-btn').forEach((b, u) => {
@@ -749,7 +769,7 @@ try {
   if (BEZUEGE.some(b => b.key === s.bezug)) wahl.bezug = s.bezug;
   if (Number.isInteger(s.tonart) && s.tonart >= 0 && s.tonart < 12) wahl.tonart = s.tonart;
   if (akkordeImBezug()[s.akkord]) wahl.akkord = s.akkord;
-  if (VOICINGS.some(v => v.key === s.voicing)) wahl.voicing = s.voicing;
+  if ([...VOICINGS, ...VOICINGS_3].some(v => v.key === s.voicing)) wahl.voicing = s.voicing;
   if (Number.isInteger(s.satz)) wahl.satz = s.satz;
   if (s.umkehrung === 'alle' || (Number.isInteger(s.umkehrung) && s.umkehrung < akkordeImBezug()[wahl.akkord].stufen.length)) wahl.umkehrung = s.umkehrung;
   if (s.beschriftung === 'ton' || s.beschriftung === 'stufe') beschriftung = s.beschriftung;
