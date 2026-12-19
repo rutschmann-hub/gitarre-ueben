@@ -16,6 +16,8 @@
     .auswahl-label { font-size: 0.75rem; color: var(--text3); text-transform: uppercase; letter-spacing: 0.04em; }
     .auswahl-reihe { display: flex; flex-wrap: wrap; gap: 0.35rem; }
     .wahl-btn { border-color: var(--border); }
+    /* Auswahl in der Handschrift der Akkordsymbole; Pfeile fehlen in der Schrift → DM Mono */
+    .auswahl .wahl-btn, #tonart-sel { font-family: 'Petaluma Script', 'DM Mono', monospace; font-size: 1rem; }
     .wahl-btn.aktiv { background: var(--accent); color: #fff; border-color: var(--accent); }
     .tonart-nav { display: flex; align-items: center; gap: 0.35rem; margin-left: 0.5rem; }
     #tonart-sel {
@@ -23,9 +25,9 @@
       border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text);
     }
     .akkord-btn { display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
-    .akkord-btn small { font-size: 0.68rem; opacity: 0.7; }
+    .akkord-btn small { font-size: 0.8rem; opacity: 0.7; }
     /* Umkehrungs-Knöpfe in den Farben der Punkte auf dem Griffbrett */
-    .umk-btn { font-weight: 600; letter-spacing: 0.08em; }
+    .umk-btn { letter-spacing: 0.12em; }
     .umk-btn:not(.aktiv) { color: var(--umk-txt); border-color: var(--umk-stroke); background: var(--umk-hl); }
     .umk-btn.aktiv { background: var(--umk-stroke); border-color: var(--umk-stroke); }
 
