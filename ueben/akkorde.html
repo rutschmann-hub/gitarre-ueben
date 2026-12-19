@@ -40,11 +40,6 @@
       display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;
       margin-bottom: 10px;
     }
-    .badge {
-      font-size: 15px; font-weight: 600; color: #1a1a1a;
-      background: #f0f0f0; border: 1px solid #ccc;
-      padding: 4px 13px; border-radius: 6px; min-width: 44px; text-align: center;
-    }
     .legend { display: flex; gap: 16px; flex-wrap: wrap; }
     .legend-item { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #555; }
     .legend-dot { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid; flex-shrink: 0; }
@@ -72,7 +67,18 @@
     .noten-box { flex: 0 0 auto; display: flex; justify-content: center; }
     .noten-box[hidden] { display: none; }
     #notensystem { display: block; height: auto; }
-    .noten-schluessel { font-family: 'Bravura', 'Apple Symbols', 'Segoe UI Symbol', 'Noto Music', serif; }
+    /* Jazz-Notenschrift Petaluma (Steinberg, SIL Open Font License, siehe assets/fonts/Petaluma-OFL.txt) */
+    @font-face { font-family: 'Petaluma'; src: url('../assets/fonts/Petaluma.woff2') format('woff2'); font-display: block; }
+    @font-face { font-family: 'Petaluma Script'; src: url('../assets/fonts/PetalumaScript.woff2') format('woff2'); font-display: swap; }
+    .smufl { font-family: 'Petaluma'; }
+    /* Akkordsymbol wie im Leadsheet: Grundton groß, Zusatz kleiner und hochgestellt */
+    .akkord-titel {
+      text-align: center; margin: 2px 0 6px;
+      font-family: 'Petaluma Script', 'Fraunces', serif; font-size: 44px; line-height: 1.1; color: #1a1a1a;
+    }
+    .akkord-titel .zusatz { font-size: 0.6em; vertical-align: 0.55em; margin-left: 0.04em; }
+    .akkord-titel .bass { font-size: 0.8em; }
+    #griffbrett .hand { font-family: 'Petaluma Script', sans-serif; }
     .beschriftung-wahl #noten-btn.aktiv { background: #e6effa; border-color: #185FA5; color: #185FA5; font-weight: 600; }
     #griffbrett.frei { cursor: crosshair; }
     .beschriftung-wahl #melodie-btn.aktiv { background: #fde7ee; border-color: #C2185B; color: #C2185B; }
@@ -130,7 +136,6 @@
 
     <div class="card fb-card">
       <div class="fb-kopf">
-        <span class="badge" id="akkord-name">–</span>
         <div class="legend" id="legende"></div>
         <div class="beschriftung-wahl">
           <button data-beschriftung="stufe">Stufen</button>
@@ -143,6 +148,7 @@
           <button id="melodie-loeschen" title="Alle Melodietöne entfernen" hidden>Melodie löschen</button>
         </div>
       </div>
+      <div class="akkord-titel" id="akkord-name">–</div>
       <div class="fb-reihe">
         <div class="fb-scroll">
           <svg id="griffbrett" viewBox="0 0 760 162" role="img" aria-label="Griffbrett"></svg>
@@ -352,7 +358,7 @@ function zeichne(griffe, akkord) {
   }
   SAITEN.forEach((name, s) => {
     const t = tx(name, 10, T + zeile(s) * sH + 3, 9, C.strLbl, 'middle');
-    t.setAttribute('font-weight', '600');
+    t.setAttribute('class', 'hand');
     ap(t);
   });
 
@@ -391,7 +397,7 @@ function zeichne(griffe, akkord) {
         stroke: col.stroke, 'stroke-width': iv === '1' ? 2.8 : 1.5 }));
       const fs = lbl.length > 2 ? 7.5 : lbl.length > 1 ? 8.5 : 9.5;
       const t = tx(lbl, cx, cy + 3.5, fs, col.txt, 'middle');
-      t.setAttribute('font-weight', '500');
+      t.setAttribute('class', 'hand');
       ap(t);
     });
   });
@@ -451,31 +457,26 @@ function zeichneNoten(akkorde) {
   box.hidden = !notenAn;
   if (!notenAn) return;
   const svg = document.getElementById('notensystem');
-  const breite = 70 + Math.max(1, akkorde.length) * 74;
+  const breite = 76 + Math.max(1, akkorde.length) * 86;
   svg.setAttribute('viewBox', `0 0 ${breite} ${NS_H}`);
-  // feste Skalierung (nicht an der Griffbrett-Höhe ausrichten: die hängt selbst von der Breite
-  // des Notensystems ab und würde bei jedem Neuzeichnen springen)
   svg.style.width = breite * 1.25 + 'px';
   svg.innerHTML = '';
   const ap = e => svg.appendChild(e);
   const tinte = '#1a1a1a';
+  // SMuFL: ein Geviert = vier Linienabstände, Grundlinie der Zeichen liegt auf der Notenposition
+  const fs = 8 * NS_SCHRITT;
+  const zeichen = (z, x, y, farbe = tinte) => ap(mk('text', { x, y, 'font-size': fs, fill: farbe, class: 'smufl' }, z));
+  const KOPF = 1.52 * 2 * NS_SCHRITT;               // Breite noteheadWhole in Petaluma
+  const VZ = { '♭': ['\uE260', 0.83], '♯': ['\uE262', 1.52], '♭♭': ['\uE264', 1.44], '♯♯': ['\uE263', 1.15] };
 
   for (let l = 0; l < 5; l++) {
     const y = nsY(SCHRITT_E4 + l * 2);
-    ap(mk('line', { x1: 4, y1: y, x2: breite - 4, y2: y, stroke: tinte, 'stroke-width': 0.8 }));
+    ap(mk('line', { x1: 4, y1: y, x2: breite - 4, y2: y, stroke: tinte, 'stroke-width': 1.1 }));
   }
-  // Die Glyphe hat je nach Systemschrift andere Maße: ausmessen und so skalieren, dass sie
-  // eine Linie unter dem System beginnt und gut zwei Linien darüber endet
-  const schluessel = mk('text', { x: 0, y: 0, 'font-size': 100, fill: tinte, class: 'noten-schluessel' }, '\u{1D11E}');
-  ap(schluessel);
-  const bb = schluessel.getBBox();
-  const oben = nsY(SCHRITT_F5 + 5), unten = nsY(SCHRITT_E4 - 3);
-  const k = bb.height ? (unten - oben) / bb.height : 0.4;
-  schluessel.setAttribute('transform', `translate(${8 - bb.x * k} ${oben - bb.y * k}) scale(${k})`);
-  ap(tx('8', 8 + bb.width * k / 2, unten + 10, 10, tinte, 'middle'));
+  zeichen('\uE052', 8, nsY(SCHRITT_E4 + 2));        // Violinschlüssel mit 8 darunter, Ursprung auf der G-Linie
 
   akkorde.forEach((akk, i) => {
-    const x0 = 96 + i * 74;   // Platz links für bis zu zwei Vorzeichen-Spalten
+    const x0 = 100 + i * 86;   // Platz links für Vorzeichen-Spalten
     const noten = akk.toene.map(t => notenSchritt(t.name, t.midi)).sort((a, b) => a.schritt - b.schritt);
     // Sekundabstand: zweiten Notenkopf nach rechts versetzen, damit sie sich nicht überdecken
     let vorher = null;
@@ -483,25 +484,21 @@ function zeichneNoten(akkorde) {
       n.rechts = vorher && n.schritt - vorher.schritt === 1 && !vorher.rechts;
       vorher = n;
     });
-    // Hilfslinien
+    const versetzt = noten.some(n => n.rechts) ? KOPF : 0;
+    const hilfslinie = st => ap(mk('line', { x1: x0 - 4, y1: nsY(st), x2: x0 + KOPF + versetzt + 4, y2: nsY(st), stroke: tinte, 'stroke-width': 1.1 }));
     const tief = noten[0]?.schritt, hoch = noten[noten.length - 1]?.schritt;
-    for (let st = SCHRITT_E4 - 2; tief !== undefined && st >= tief; st -= 2)
-      ap(mk('line', { x1: x0 - 11, y1: nsY(st), x2: x0 + 11 + (noten.some(n => n.rechts) ? 12 : 0), y2: nsY(st), stroke: tinte, 'stroke-width': 0.8 }));
-    for (let st = SCHRITT_F5 + 2; hoch !== undefined && st <= hoch; st += 2)
-      ap(mk('line', { x1: x0 - 11, y1: nsY(st), x2: x0 + 11 + (noten.some(n => n.rechts) ? 12 : 0), y2: nsY(st), stroke: tinte, 'stroke-width': 0.8 }));
+    for (let st = SCHRITT_E4 - 2; tief !== undefined && st >= tief; st -= 2) hilfslinie(st);
+    for (let st = SCHRITT_F5 + 2; hoch !== undefined && st <= hoch; st += 2) hilfslinie(st);
     // Vorzeichen von oben nach unten; zu dicht übereinander → weiter nach links
     const spalten = [];
-    [...noten].reverse().filter(n => n.vz).forEach(n => {
+    [...noten].reverse().filter(n => VZ[n.vz]).forEach(n => {
       let sp = 0;
       while (spalten[sp] !== undefined && spalten[sp] - n.schritt < 6) sp++;
       spalten[sp] = n.schritt;
-      ap(tx(n.vz, x0 - 15 - sp * 11 - (n.vz.length - 1) * 6, nsY(n.schritt) + 5, 15, tinte, 'middle'));
+      const [z, b] = VZ[n.vz];
+      zeichen(z, x0 - 3 - b * 2 * NS_SCHRITT - sp * 13, nsY(n.schritt));
     });
-    for (const n of noten) {
-      const cx = x0 + (n.rechts ? 12 : 0), cy = nsY(n.schritt);
-      ap(mk('ellipse', { cx, cy, rx: 6.4, ry: 4.6, fill: '#fff', stroke: akk.farbe, 'stroke-width': 1.8,
-        transform: `rotate(-20 ${cx} ${cy})` }));
-    }
+    for (const n of noten) zeichen('\uE0A2', x0 + (n.rechts ? KOPF : 0), nsY(n.schritt), akk.farbe);
   });
 }
 
@@ -581,7 +578,7 @@ function zeichneMelodie(ap, wurzel) {
       'stroke-width': 1.5, 'stroke-dasharray': '3 2' }));
     const fs = lbl.length > 2 ? 7.5 : lbl.length > 1 ? 8.5 : 9.5;
     const t = tx(lbl, cx, cy + 3.5, fs, MELODIE_FARBE.txt, 'middle');
-    t.setAttribute('font-weight', '600');
+    t.setAttribute('class', 'hand');
     ap(t);
   }
 }
@@ -669,7 +666,7 @@ function zeichneEigene(ap, C) {
       stroke: col.stroke, 'stroke-width': ht === 0 && vorschlaege.length ? 2.8 : 1.5 }));
     const fs = lbl.length > 2 ? 7.5 : lbl.length > 1 ? 8.5 : 9.5;
     const tl = tx(lbl, cx, cy + 3.5, fs, col.txt, 'middle');
-    tl.setAttribute('font-weight', '500');
+    tl.setAttribute('class', 'hand');
     ap(tl);
   }
 }
@@ -688,6 +685,14 @@ function vorschlagText(toene, html) {
   const griff = eigene.map(b => b === null ? 'x' : b).join(' ');
   return `Eigene Töne · ${griff} · ` + (namen.length ? 'könnte sein: ' + namen.join(', ')
     : intervall || (toene.length === 1 ? NOTEN_B[toene[0].pc] : 'kein bekannter Akkord'));
+}
+
+// „D♭maj7/F“ → Grundton groß, Zusatz hochgestellt, Bass nach dem Schrägstrich
+function zeigeAkkordName(name) {
+  const el = document.getElementById('akkord-name');
+  const m = name.match(/^([A-G][♭♯]*)(.*?)(\/[A-G][♭♯]*)?$/);
+  if (!m) { el.textContent = name; return; }
+  el.innerHTML = m[1] + (m[2] ? `<span class="zusatz">${m[2]}</span>` : '') + (m[3] ? `<span class="bass">${m[3]}</span>` : '');
 }
 
 function knoepfe(id, eintraege, aktiv, feld, klasse = '') {
@@ -738,7 +743,7 @@ function aktualisiere() {
   if (eigene) {
     const toene = eigeneToene();
     const v = erkenne(toene).vorschlaege;
-    document.getElementById('akkord-name').textContent = v.length ? v[0].name : 'Eigene Töne';
+    zeigeAkkordName(v.length ? v[0].name : 'Eigene Töne');
     document.getElementById('akkord-info').textContent = vorschlagText(toene, false);
     document.getElementById('legende').innerHTML = '';
     melodieLegende();
@@ -755,7 +760,7 @@ function aktualisiere() {
   const griffText = g => g.ergebnis
     ? g.ergebnis.griff.map(b => b === null ? 'x' : b).join(' ')
     : `liegt nicht innerhalb der Bünde 0–${BUENDE}`;
-  document.getElementById('akkord-name').textContent = akkord.name;
+  zeigeAkkordName(akkord.name);
   document.getElementById('akkord-info').textContent = wahl.umkehrung === 'alle'
     ? `${akkord.name} · ${voicing.label} · Saiten ${satzName(satz)} · ` + griffe.map(g => `${g.u === 0 ? 'Gr.' : g.u + '. Umk.'} ${griffText(g)}`).join(' | ')
     : `${akkord.name} · ${voicing.label} · ${UMKEHRUNGEN[wahl.umkehrung]} · Saiten ${satzName(satz)} · ${griffText(griffe[0])}`;
@@ -881,6 +886,7 @@ try {
 } catch (e) {}
 
 DARK_MQ.addEventListener('change', aktualisiere);
+document.fonts?.ready.then(aktualisiere);
 aktualisiere();
 </script>
 

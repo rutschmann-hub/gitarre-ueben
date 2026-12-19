@@ -6,7 +6,7 @@ Gitarren-Übungs-App, live unter https://rutschmann-hub.github.io/gitarre-ueben/
 
 - Reines HTML/CSS/JS – kein Build-Schritt, kein Framework, kein TypeScript
 - Persistenz: `localStorage` für lokalen State, Google Sheet + Apps Script als einziger Sync-Weg
-- Fonts: DM Mono, Fraunces (Google Fonts), Bravura (lokal, für Noten-Symbole)
+- Fonts: DM Mono, Fraunces (Google Fonts), Bravura (lokal, nur zwei Pausenzeichen für den Bandit), Petaluma + Petaluma Script (lokal, unverändert aus steinbergmedia/petaluma, SIL OFL – nicht beschneiden, der Name ist reserviert; Notensystem und Akkordsymbole der Akkorde-Seite)
 
 ## Dateistruktur
 
