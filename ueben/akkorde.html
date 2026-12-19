@@ -206,6 +206,16 @@ const AKKORDE = [
   { bezug: 'dreiklang', zusatz: 'm',   knopf: 'Moll', stufen: ['1', 'b3', '5'], halbtoene: [0, 3, 7] },
   { bezug: 'dreiklang', zusatz: 'dim', stufen: ['1', 'b3', 'b5'],  halbtoene: [0, 3, 6] },
   { bezug: 'dreiklang', zusatz: 'aug', stufen: ['1', '3', '#5'],   halbtoene: [0, 4, 8] },
+
+  // Quart-Voicings: Ausschnitte aus der Quartenkette der Dur-Pentatonik (in C: E A D G C),
+  // Grundton = gewählte Tonart. Die Reihenfolge ist fest (tief → hoch), halbtoene zählen
+  // deshalb über die Oktave hinaus. So What = ganze Kette ab der 6 (drei Quarten + große Terz).
+  { bezug: 'quarten', zusatz: '6/9 ohne 1, 5', stufen: ['3', '6', '2'],           halbtoene: [4, 9, 14] },
+  { bezug: 'quarten', zusatz: '6/9 ohne 1, 3', stufen: ['6', '2', '5'],           halbtoene: [9, 14, 19] },
+  { bezug: 'quarten', zusatz: 'sus2',          stufen: ['2', '5', '1'],           halbtoene: [2, 7, 12] },
+  { bezug: 'quarten', zusatz: '6/9 ohne 1',    fest: true, stufen: ['3', '6', '2', '5'],      halbtoene: [4, 9, 14, 19] },
+  { bezug: 'quarten', zusatz: '6/9 ohne 3',    fest: true, stufen: ['6', '2', '5', '1'],      halbtoene: [9, 14, 19, 24] },
+  { bezug: 'quarten', zusatz: '6/9', knopf: 'So What', fest: true, stufen: ['6', '2', '5', '1', '3'], halbtoene: [9, 14, 19, 24, 28] },
 ];
 
 // gedroppt: Indizes der engen Lage (0 = tiefster Ton), die eine Oktave tiefer wandern.
@@ -224,7 +234,13 @@ const VOICINGS_3 = [
   { key: 'weit', label: 'Weite Lage', gedroppt: [1],
     saetze: [[0, 2, 3], [1, 3, 4], [2, 4, 5], [0, 1, 3], [1, 2, 4], [2, 3, 5]] },
 ];
-const voicingsFuer = akkord => akkord.stufen.length === 3 ? VOICINGS_3 : VOICINGS;
+// Quarten: Grundstellung = reiner Quartenstapel; Umkehrung = unterste Töne eine Oktave höher
+// (bringt eine Sekunde in den Stapel). Ab vier Tönen nur Grundstellung (fest): umgekehrt läge eine
+// große Sexte zwischen Nachbarsaiten, das ergibt Spannen von 5–6 Bünden.
+const benachbart = n => [...Array(7 - n).keys()].map(a => [...Array(n).keys()].map(i => a + i));
+const VOICINGS_Q = [3, 4, 5].map(n => ({ key: 'quarten', label: 'Quartschichtung', quarten: true, saetze: benachbart(n) }));
+const voicingsFuer = akkord => akkord.bezug === 'quarten' ? [VOICINGS_Q[akkord.stufen.length - 3]]
+  : akkord.stufen.length === 3 ? VOICINGS_3 : VOICINGS;
 // tonart = Halbtöne über C-Dur bzw. A-Moll; derselbe Wert ergibt in Dur und Moll
 // dieselben fünf Töne (C-Dur ↔ A-Moll, D♭-Dur ↔ B♭-Moll …). Bei den Septakkorden
 // ist die Tonart einfach der Grundton.
@@ -233,6 +249,7 @@ const BEZUEGE = [
   { key: 'moll', label: 'Moll', wurzel: 9, namen: ['A','B♭','B','C','C♯','D','E♭','E','F','F♯','G','G♯'] },
   { key: 'vierklang', label: 'Septakkorde', wurzel: 0, namen: ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'], ohneTonart: true },
   { key: 'dreiklang', label: 'Dreiklänge',  wurzel: 0, namen: ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'], ohneTonart: true },
+  { key: 'quarten',   label: 'Quarten',     wurzel: 0, namen: ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'], ohneTonart: true },
 ];
 const UMKEHRUNGEN = ['Grundstellung', '1. Umkehrung', '2. Umkehrung', '3. Umkehrung'];
 
@@ -292,6 +309,7 @@ function satzName(satz) {
 // Liefert { griff, stufen } je Saite (tief-E → hoch-E) oder null, wenn der Griff
 // nicht innerhalb der Bünde 0–BUENDE liegt. Von mehreren passenden Oktaven gilt die tiefste.
 function berechneGriff(akkord, voicing, satz, umkehrung) {
+  if (voicing.quarten) return quartenGriff(akkord, satz, umkehrung);
   const n = akkord.halbtoene.length;
   const wurzel = akkord.wurzel;
   for (let k = 0; k < n; k++) {
@@ -316,6 +334,29 @@ function berechneGriff(akkord, voicing, satz, umkehrung) {
         return { griff, stufen };
       }
     }
+  }
+  return null;
+}
+
+// Quartenstapel in fester Reihenfolge, tiefste Oktave innerhalb der Bünde
+function quartenGriff(akkord, satz, umkehrung) {
+  const n = akkord.halbtoene.length;
+  const reihe = [...Array(n).keys()].map(i => (umkehrung + i) % n);
+  // hochgelegte Töne so weit nach oben, dass der Stapel von unten nach oben steigt
+  const h = [];
+  for (const k of reihe) {
+    let x = akkord.halbtoene[k];
+    while (h.length && x <= h[h.length - 1]) x += 12;
+    h.push(x);
+  }
+  for (let basis = OFFEN_MIDI[satz[0]]; basis < 100; basis++) {
+    if (basis % 12 !== (akkord.wurzel + h[0]) % 12) continue;
+    const buende = h.map((x, j) => basis + x - h[0] - OFFEN_MIDI[satz[j]]);
+    if (buende.some(b => b < 0)) continue;
+    if (buende.some(b => b > BUENDE)) return null;
+    const griff = Array(6).fill(null), stufen = Array(6).fill(null);
+    satz.forEach((s, j) => { griff[s] = buende[j]; stufen[s] = akkord.stufen[reihe[j]]; });
+    return { griff, stufen };
   }
   return null;
 }
@@ -744,11 +785,11 @@ function aktualisiere() {
   if (wahl.akkord >= liste.length) wahl.akkord = 0;
   const akkord  = inTonart(liste[wahl.akkord]);
   const voicings = voicingsFuer(akkord);
-  // Voicing gibt es für diese Stimmenzahl nicht (z. B. Drop 3 bei Dreiklängen) → enge Lage
-  if (!voicings.some(v => v.key === wahl.voicing)) wahl.voicing = 'eng';
+  // Voicing gibt es für diesen Akkord nicht (z. B. Drop 3 bei Dreiklängen) → erstes, meist enge Lage
+  if (!voicings.some(v => v.key === wahl.voicing)) wahl.voicing = voicings[0].key;
   const voicing = voicings.find(v => v.key === wahl.voicing);
   if (wahl.satz >= voicing.saetze.length) wahl.satz = 0;
-  if (wahl.umkehrung !== 'alle' && wahl.umkehrung >= akkord.stufen.length) wahl.umkehrung = 0;
+  if (akkord.fest || (wahl.umkehrung !== 'alle' && wahl.umkehrung >= akkord.stufen.length)) wahl.umkehrung = 0;
   const satz = voicing.saetze[wahl.satz];
 
   knoepfe('wahl-bezug', BEZUEGE.map(b => [b.key, b.ohneTonart ? b.label : `${b.namen[wahl.tonart]}-${b.label}`]), wahl.bezug, 'bezug');
@@ -757,9 +798,10 @@ function aktualisiere() {
   knoepfe('wahl-akkord', liste.map((a, i) => [i, `${a.knopf || a.zusatz}<small>${a.stufen.map(ivDisp).join(' ')}</small>`]), wahl.akkord, 'akkord', 'akkord-btn');
   knoepfe('wahl-voicing', voicings.map(v => [v.key, v.label]), wahl.voicing, 'voicing');
   knoepfe('wahl-satz', voicing.saetze.map((s, i) => [i, satzName(s)]), wahl.satz, 'satz');
-  knoepfe('wahl-umkehrung', [...akkord.stufen.map((_, u) => [u, stufenfolge(akkord, voicing, satz, u), umkStil(u)]), ['alle', 'Alle']], wahl.umkehrung, 'umkehrung');
+  knoepfe('wahl-umkehrung', akkord.fest ? [[0, stufenfolge(akkord, voicing, satz, 0), umkStil(0)]]
+    : [...akkord.stufen.map((_, u) => [u, stufenfolge(akkord, voicing, satz, u), umkStil(u)]), ['alle', 'Alle']], wahl.umkehrung, 'umkehrung');
   document.querySelectorAll('#wahl-umkehrung .wahl-btn').forEach((b, u) => {
-    if (b.dataset.wert !== 'alle') { b.classList.add('umk-btn'); b.title = UMKEHRUNGEN[u]; }
+    if (b.dataset.wert !== 'alle') { b.classList.add('umk-btn'); b.title = akkord.fest ? 'feste Form, keine Umkehrungen' : UMKEHRUNGEN[u]; }
   });
 
   document.querySelectorAll('[data-beschriftung]').forEach(b =>
@@ -793,7 +835,7 @@ function aktualisiere() {
   zeigeAkkordName(akkord.name);
   document.getElementById('akkord-info').textContent = wahl.umkehrung === 'alle'
     ? `${akkord.name} · ${voicing.label} · Saiten ${satzName(satz)} · ` + griffe.map(g => `${g.u === 0 ? 'Gr.' : g.u + '. Umk.'} ${griffText(g)}`).join(' | ')
-    : `${akkord.name} · ${voicing.label} · ${UMKEHRUNGEN[wahl.umkehrung]} · Saiten ${satzName(satz)} · ${griffText(griffe[0])}`;
+    : `${akkord.name} · ${voicing.label}${akkord.fest ? '' : ' · ' + UMKEHRUNGEN[wahl.umkehrung]} · Saiten ${satzName(satz)} · ${griffText(griffe[0])}`;
   zeigeLegende(akkord);
   melodieLegende();
   gezeigteGriffe = griffe.filter(g => g.ergebnis).map(g => g.ergebnis.griff);
@@ -908,7 +950,7 @@ try {
   if (BEZUEGE.some(b => b.key === s.bezug)) wahl.bezug = s.bezug;
   if (Number.isInteger(s.tonart) && s.tonart >= 0 && s.tonart < 12) wahl.tonart = s.tonart;
   if (akkordeImBezug()[s.akkord]) wahl.akkord = s.akkord;
-  if ([...VOICINGS, ...VOICINGS_3].some(v => v.key === s.voicing)) wahl.voicing = s.voicing;
+  if ([...VOICINGS, ...VOICINGS_3, ...VOICINGS_Q].some(v => v.key === s.voicing)) wahl.voicing = s.voicing;
   if (Number.isInteger(s.satz)) wahl.satz = s.satz;
   if (s.umkehrung === 'alle' || (Number.isInteger(s.umkehrung) && s.umkehrung < akkordeImBezug()[wahl.akkord].stufen.length)) wahl.umkehrung = s.umkehrung;
   if (s.beschriftung === 'ton' || s.beschriftung === 'stufe') beschriftung = s.beschriftung;

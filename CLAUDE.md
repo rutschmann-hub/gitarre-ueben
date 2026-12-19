@@ -17,7 +17,7 @@ Gitarren-Übungs-App, live unter https://rutschmann-hub.github.io/gitarre-ueben/
 | `akkord_griffbrett.html` | Griffbrett-Widget (als iframe in Bandit eingebunden) |
 | `fortschritt.html` | Geübt-Zähler pro Akkordtyp × Tonart (Sheet-Sync) |
 | `protokoll.html` | Übungsprotokoll (nur localStorage) |
-| `ueben/akkorde.html` | Akkord-Griffbilder auf einem Griffbrett. `AKKORDE` enthält nur Namenszusatz, Töne (Stufen + Halbtöne) und den `bezug` (Dur- bzw. parallele Moll-Pentatonik in gleicher Reihenfolge, dazu `vierklang` für maj7/7/m7/m7♭5/dim7 und `dreiklang` für Dur/Moll/dim/aug); der Grundton kommt aus der gewählten Tonart. Dreiklänge nutzen `VOICINGS_3` (enge und weite Lage); Griffe für enge Lage, Drop 2, Drop 3, Drop 2+4 × Saitensatz × Umkehrung berechnet `berechneGriff()` |
+| `ueben/akkorde.html` | Akkord-Griffbilder auf einem Griffbrett. `AKKORDE` enthält nur Namenszusatz, Töne (Stufen + Halbtöne) und den `bezug` (Dur- bzw. parallele Moll-Pentatonik in gleicher Reihenfolge, dazu `vierklang` für maj7/7/m7/m7♭5/dim7 und `dreiklang` für Dur/Moll/dim/aug, `quarten` für Ausschnitte aus der Quartenkette der Dur-Pentatonik inkl. So What); der Grundton kommt aus der gewählten Tonart. Dreiklänge nutzen `VOICINGS_3` (enge und weite Lage), Quarten `VOICINGS_Q` (Grundstellung = reine Quarten, Umkehrung = unterste Töne eine Oktave höher, Vierton-Stapel und So What ohne Umkehrungen; `quartenGriff()`); Griffe für enge Lage, Drop 2, Drop 3, Drop 2+4 × Saitensatz × Umkehrung berechnet `berechneGriff()` |
 | `ueben/sequenzen.html` | Sequenz-Übungen (Sheet-Sync) |
 | `ueben/skalen.html` | Skalen-Übungen (Platzhalter) |
 | `assets/style.css` | Globales CSS mit CSS-Variablen (Dark-Mode via `prefers-color-scheme`) |
