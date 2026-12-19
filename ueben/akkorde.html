@@ -66,6 +66,14 @@
     }
     .beschriftung-wahl .trenner { width: 1px; background: #ddd; margin: 0 0.2rem; }
     .fb-scroll { position: relative; }
+    /* Griffbrett und Notensystem nebeneinander, auf schmalen Bildschirmen untereinander */
+    .fb-reihe { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .fb-reihe .fb-scroll { flex: 1 1 560px; min-width: 0; }
+    .noten-box { flex: 0 0 auto; display: flex; justify-content: center; }
+    .noten-box[hidden] { display: none; }
+    #notensystem { display: block; height: auto; }
+    .noten-schluessel { font-family: 'Bravura', 'Apple Symbols', 'Segoe UI Symbol', 'Noto Music', serif; }
+    .beschriftung-wahl #noten-btn.aktiv { background: #e6effa; border-color: #185FA5; color: #185FA5; font-weight: 600; }
     #griffbrett.frei { cursor: crosshair; }
     .beschriftung-wahl #melodie-btn.aktiv { background: #fde7ee; border-color: #C2185B; color: #C2185B; }
     #melodie-loeschen[hidden] { display: none; }
@@ -128,14 +136,21 @@
           <button data-beschriftung="stufe">Stufen</button>
           <button data-beschriftung="ton">Töne</button>
           <span class="trenner"></span>
+          <button id="noten-btn" title="Akkord zusätzlich im Notensystem zeigen (Gitarre klingt eine Oktave tiefer als notiert)">Noten</button>
+          <span class="trenner"></span>
           <button id="leer-btn" title="Leeres Griffbrett – Töne per Klick setzen, Klick auf einen gesetzten Ton entfernt ihn">Leeres Griffbrett</button>
           <button id="melodie-btn" title="Melodietöne per Klick setzen; sie bleiben beim Wechsel des Akkords liegen">Melodie</button>
           <button id="melodie-loeschen" title="Alle Melodietöne entfernen" hidden>Melodie löschen</button>
         </div>
       </div>
-      <div class="fb-scroll">
-        <svg id="griffbrett" viewBox="0 0 760 162" role="img" aria-label="Griffbrett"></svg>
-        <div class="vorschlag-tip" id="vorschlag-tip"></div>
+      <div class="fb-reihe">
+        <div class="fb-scroll">
+          <svg id="griffbrett" viewBox="0 0 760 162" role="img" aria-label="Griffbrett"></svg>
+          <div class="vorschlag-tip" id="vorschlag-tip"></div>
+        </div>
+        <div class="noten-box" id="noten-box" hidden>
+          <svg id="notensystem" role="img" aria-label="Akkord im Notensystem"></svg>
+        </div>
       </div>
       <div class="abspielen">
         <span class="klein">Anhören:</span>
@@ -414,6 +429,82 @@ const klangCache = new Map();
 // Griffe des gerade gezeigten Bilds (je Bund pro Saite), von aktualisiere() gesetzt
 let gezeigteGriffe = [];
 
+// ── Notensystem ──────────────────────────────────────────────────
+// Violinschlüssel mit kleiner 8: Gitarre wird eine Oktave höher notiert als sie klingt.
+let notenAn = false;
+const NS_H = 162, NS_SCHRITT = 5;                 // halber Linienabstand
+const NS_UNTEN = 21;                              // tiefster darstellbarer Schritt (D3 notiert)
+const nsY = schritt => NS_H - 12 - (schritt - NS_UNTEN) * NS_SCHRITT;
+const SCHRITT_E4 = 4 * 7 + 2, SCHRITT_F5 = 5 * 7 + 3;   // unterste und oberste Linie
+
+// name: Tonname mit Vorzeichen (z. B. 'E♭', 'F♯♯'); midi: klingende Tonhöhe
+function notenSchritt(name, midi) {
+  const vz = (name.match(/♯/g) || []).length - (name.match(/♭/g) || []).length;
+  const stamm = midi + 12 - vz;                   // notiert, ohne Vorzeichen
+  const oktave = Math.floor(stamm / 12) - 1;
+  return { schritt: oktave * 7 + NOTE_LETTERS.indexOf(name[0]), vz: name.slice(1) };
+}
+
+// akkorde: [{ farbe, toene: [{ midi, name }] }] – bei „Alle“ mehrere nebeneinander
+function zeichneNoten(akkorde) {
+  const box = document.getElementById('noten-box');
+  box.hidden = !notenAn;
+  if (!notenAn) return;
+  const svg = document.getElementById('notensystem');
+  const breite = 70 + Math.max(1, akkorde.length) * 74;
+  svg.setAttribute('viewBox', `0 0 ${breite} ${NS_H}`);
+  // feste Skalierung (nicht an der Griffbrett-Höhe ausrichten: die hängt selbst von der Breite
+  // des Notensystems ab und würde bei jedem Neuzeichnen springen)
+  svg.style.width = breite * 1.25 + 'px';
+  svg.innerHTML = '';
+  const ap = e => svg.appendChild(e);
+  const tinte = '#1a1a1a';
+
+  for (let l = 0; l < 5; l++) {
+    const y = nsY(SCHRITT_E4 + l * 2);
+    ap(mk('line', { x1: 4, y1: y, x2: breite - 4, y2: y, stroke: tinte, 'stroke-width': 0.8 }));
+  }
+  // Die Glyphe hat je nach Systemschrift andere Maße: ausmessen und so skalieren, dass sie
+  // eine Linie unter dem System beginnt und gut zwei Linien darüber endet
+  const schluessel = mk('text', { x: 0, y: 0, 'font-size': 100, fill: tinte, class: 'noten-schluessel' }, '\u{1D11E}');
+  ap(schluessel);
+  const bb = schluessel.getBBox();
+  const oben = nsY(SCHRITT_F5 + 5), unten = nsY(SCHRITT_E4 - 3);
+  const k = bb.height ? (unten - oben) / bb.height : 0.4;
+  schluessel.setAttribute('transform', `translate(${8 - bb.x * k} ${oben - bb.y * k}) scale(${k})`);
+  ap(tx('8', 8 + bb.width * k / 2, unten + 10, 10, tinte, 'middle'));
+
+  akkorde.forEach((akk, i) => {
+    const x0 = 96 + i * 74;   // Platz links für bis zu zwei Vorzeichen-Spalten
+    const noten = akk.toene.map(t => notenSchritt(t.name, t.midi)).sort((a, b) => a.schritt - b.schritt);
+    // Sekundabstand: zweiten Notenkopf nach rechts versetzen, damit sie sich nicht überdecken
+    let vorher = null;
+    noten.forEach(n => {
+      n.rechts = vorher && n.schritt - vorher.schritt === 1 && !vorher.rechts;
+      vorher = n;
+    });
+    // Hilfslinien
+    const tief = noten[0]?.schritt, hoch = noten[noten.length - 1]?.schritt;
+    for (let st = SCHRITT_E4 - 2; tief !== undefined && st >= tief; st -= 2)
+      ap(mk('line', { x1: x0 - 11, y1: nsY(st), x2: x0 + 11 + (noten.some(n => n.rechts) ? 12 : 0), y2: nsY(st), stroke: tinte, 'stroke-width': 0.8 }));
+    for (let st = SCHRITT_F5 + 2; hoch !== undefined && st <= hoch; st += 2)
+      ap(mk('line', { x1: x0 - 11, y1: nsY(st), x2: x0 + 11 + (noten.some(n => n.rechts) ? 12 : 0), y2: nsY(st), stroke: tinte, 'stroke-width': 0.8 }));
+    // Vorzeichen von oben nach unten; zu dicht übereinander → weiter nach links
+    const spalten = [];
+    [...noten].reverse().filter(n => n.vz).forEach(n => {
+      let sp = 0;
+      while (spalten[sp] !== undefined && spalten[sp] - n.schritt < 6) sp++;
+      spalten[sp] = n.schritt;
+      ap(tx(n.vz, x0 - 15 - sp * 11 - (n.vz.length - 1) * 6, nsY(n.schritt) + 5, 15, tinte, 'middle'));
+    });
+    for (const n of noten) {
+      const cx = x0 + (n.rechts ? 12 : 0), cy = nsY(n.schritt);
+      ap(mk('ellipse', { cx, cy, rx: 6.4, ry: 4.6, fill: '#fff', stroke: akk.farbe, 'stroke-width': 1.8,
+        transform: `rotate(-20 ${cx} ${cy})` }));
+    }
+  });
+}
+
 function klangPuffer(midi) {
   if (klangCache.has(midi)) return klangCache.get(midi);
   const sr = audio.sampleRate, dauer = 2.5;
@@ -641,6 +732,7 @@ function aktualisiere() {
   document.getElementById('leer-btn').classList.toggle('aktiv', !!eigene);
   document.getElementById('griffbrett').classList.toggle('frei', !!eigene || melodieModus);
   document.getElementById('melodie-btn').classList.toggle('aktiv', melodieModus);
+  document.getElementById('noten-btn').classList.toggle('aktiv', notenAn);
   document.getElementById('melodie-loeschen').hidden = !melodie.length;
 
   if (eigene) {
@@ -651,6 +743,7 @@ function aktualisiere() {
     document.getElementById('legende').innerHTML = '';
     melodieLegende();
     gezeigteGriffe = eigene.some(b => b !== null) ? [eigene] : [];
+    zeichneNoten(toene.length ? [{ farbe: '#1a1a1a', toene: toene.map(t => ({ midi: t.midi, name: NOTEN_B[t.pc] })) }] : []);
     abspielKnoepfe();
     zeichne([], akkord);
     speichere();
@@ -669,13 +762,20 @@ function aktualisiere() {
   zeigeLegende(akkord);
   melodieLegende();
   gezeigteGriffe = griffe.filter(g => g.ergebnis).map(g => g.ergebnis.griff);
+  zeichneNoten(griffe.filter(g => g.ergebnis).map(({ ergebnis, u }) => ({
+    farbe: VOICING_COLORS[u].stroke,
+    toene: ergebnis.griff.map((b, s) => b === null ? null : {
+      midi: OFFEN_MIDI[s] + b,
+      name: spellNote(akkord.grundton, (OFFEN_MIDI[s] + b) % 12, ergebnis.stufen[s]),
+    }).filter(Boolean),
+  })));
   abspielKnoepfe();
   zeichne(griffe, akkord);
   speichere();
 }
 
 function speichere() {
-  try { localStorage.setItem(STATE_KEY, JSON.stringify({ ...wahl, beschriftung, eigene, melodie })); } catch (e) {}
+  try { localStorage.setItem(STATE_KEY, JSON.stringify({ ...wahl, beschriftung, eigene, melodie, notenAn })); } catch (e) {}
 }
 
 document.querySelector('.auswahl').addEventListener('click', e => {
@@ -709,6 +809,10 @@ document.getElementById('leer-btn').addEventListener('click', () => {
 document.querySelector('.abspielen').addEventListener('click', e => {
   const btn = e.target.closest('[data-spiel]');
   if (btn) spiele(btn.dataset.spiel);
+});
+document.getElementById('noten-btn').addEventListener('click', () => {
+  notenAn = !notenAn;
+  aktualisiere();
 });
 document.getElementById('melodie-btn').addEventListener('click', () => {
   melodieModus = !melodieModus;
@@ -773,6 +877,7 @@ try {
   if (Number.isInteger(s.satz)) wahl.satz = s.satz;
   if (s.umkehrung === 'alle' || (Number.isInteger(s.umkehrung) && s.umkehrung < akkordeImBezug()[wahl.akkord].stufen.length)) wahl.umkehrung = s.umkehrung;
   if (s.beschriftung === 'ton' || s.beschriftung === 'stufe') beschriftung = s.beschriftung;
+  notenAn = s.notenAn === true;
 } catch (e) {}
 
 DARK_MQ.addEventListener('change', aktualisiere);
