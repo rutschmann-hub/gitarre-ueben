@@ -21,6 +21,7 @@ Gitarren-Übungs-App, live unter https://rutschmann-hub.github.io/gitarre-ueben/
 | `ueben/sequenzen.html` | Sequenz-Übungen (Sheet-Sync) |
 | `ueben/skalen.html` | Skalen-Übungen (Platzhalter) |
 | `assets/style.css` | Globales CSS mit CSS-Variablen (Dark-Mode via `prefers-color-scheme`) |
+| `assets/samples/jazzgitarre/` | 15 Jazzgitarren-Töne (FluidR3, CC BY 3.0, Quelle in `QUELLE.txt`) für „Anhören“ auf der Akkorde-Seite; Karplus-Strong bleibt Ersatz, falls sie nicht laden |
 | `assets/sheet-api.js` | Client für das Sheet-Backend (`SheetAPI`) |
 | `google-apps-script/fortschritt-api.gs` | Backend-Quelltext; wird manuell im Apps-Script-Editor des Sheets eingefügt und neu bereitgestellt |
 | `data/archiv.json` | Alte Durchlauf-Daten, wird von keiner Seite gelesen |

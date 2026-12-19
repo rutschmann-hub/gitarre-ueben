@@ -80,6 +80,7 @@
     }
     .akkord-titel .zusatz { font-size: 0.6em; vertical-align: 0.55em; margin-left: 0.04em; }
     .akkord-titel .bass { font-size: 0.8em; }
+    .klang-quelle { margin-left: 8px; color: var(--text2); }
     #griffbrett .hand { font-family: 'Petaluma Script', sans-serif; }
     .beschriftung-wahl #noten-btn.aktiv { background: #e6effa; border-color: #185FA5; color: #185FA5; font-weight: 600; }
     #griffbrett.frei { cursor: crosshair; }
@@ -167,6 +168,7 @@
         <button data-spiel="melodie" title="Melodietöne in der Reihenfolge, in der sie gesetzt wurden">▶ Melodie</button>
         <button data-spiel="beides" title="Akkord anschlagen und die Melodie darüber spielen">▶ Akkord + Melodie</button>
         <button data-spiel="stopp" title="Wiedergabe anhalten">■</button>
+        <a class="klein klang-quelle" href="../assets/samples/jazzgitarre/QUELLE.txt">Klang: Fluid R3 (CC BY 3.0)</a>
       </div>
       <p class="akkord-desc" id="akkord-info"></p>
     </div>
@@ -429,8 +431,13 @@ let melodie = [];
 let melodieModus = false;
 
 // ── Anhören ──────────────────────────────────────────────────────
-// Gezupfte Saite nach Karplus-Strong: Rauschimpuls in einer Verzögerungsschleife,
-// die bei jedem Durchlauf geglättet wird. Klingt gitarrenähnlich und braucht keine Samples.
+// Jazzgitarren-Samples (FluidR3, CC BY 3.0, siehe assets/samples/jazzgitarre/QUELLE.txt)
+// im Abstand einer kleinen Terz; Töne dazwischen werden um höchstens einen Halbton umgestimmt.
+const SAMPLE_NAMEN = ['E2','G2','Bb2','Db3','E3','G3','Bb3','Db4','E4','G4','Bb4','Db5','E5','G5','Bb5'];
+const SAMPLE_MIDI0 = 40;
+const SAMPLE_PEGEL = 6;      // die Aufnahmen sind leise (Spitze ≈ 0,13), auf die Lautstärke des Ersatzklangs heben
+let spielNr = 0;             // jüngster Klick gewinnt, auch wenn ein älterer noch auf die Samples wartet
+let samples = null;          // Promise → Array der AudioBuffer (leer, wenn das Laden scheitert)
 let audio = null;
 let laufendeQuellen = [];
 const klangCache = new Map();
@@ -504,6 +511,17 @@ function zeichneNoten(akkorde) {
   });
 }
 
+function ladeSamples() {
+  if (!samples) samples = Promise.all(SAMPLE_NAMEN.map(n =>
+    fetch(`../assets/samples/jazzgitarre/${n}.mp3`)
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(b => audio.decodeAudioData(b))
+  )).catch(() => []);
+  return samples;
+}
+
+// Ersatzklang, falls die Samples nicht laden (z. B. offline): gezupfte Saite nach
+// Karplus-Strong – Rauschimpuls in einer Verzögerungsschleife, die bei jedem Durchlauf geglättet wird.
 function klangPuffer(midi) {
   if (klangCache.has(midi)) return klangCache.get(midi);
   const sr = audio.sampleRate, dauer = 2.5;
@@ -520,9 +538,16 @@ function klangPuffer(midi) {
   return puffer;
 }
 
-function spieleTon(midi, start, lautstaerke = 0.35) {
+function spieleTon(puffer, midi, start, lautstaerke = 0.35) {
   const quelle = audio.createBufferSource();
-  quelle.buffer = klangPuffer(midi);
+  if (puffer.length) {
+    const i = Math.max(0, Math.min(puffer.length - 1, Math.round((midi - SAMPLE_MIDI0) / 3)));
+    quelle.buffer = puffer[i];
+    quelle.playbackRate.value = Math.pow(2, (midi - SAMPLE_MIDI0 - i * 3) / 12);
+    lautstaerke *= SAMPLE_PEGEL;
+  } else {
+    quelle.buffer = klangPuffer(midi);
+  }
   const gain = audio.createGain();
   gain.gain.value = lautstaerke;
   quelle.connect(gain).connect(audio.destination);
@@ -544,27 +569,30 @@ function abspielKnoepfe() {
 const griffMidi = griff => griff.map((b, s) => b === null ? null : OFFEN_MIDI[s] + b).filter(m => m !== null);
 
 // Liefert die Endzeit, damit mehrere Griffe (bei „Alle“) nacheinander klingen
-function schlageAn(midis, start, arpeggio) {
-  midis.forEach((m, i) => spieleTon(m, start + i * (arpeggio ? 0.3 : 0.03), arpeggio ? 0.4 : 0.3));
+function schlageAn(puffer, midis, start, arpeggio) {
+  midis.forEach((m, i) => spieleTon(puffer, m, start + i * (arpeggio ? 0.3 : 0.03), arpeggio ? 0.4 : 0.3));
   return start + (arpeggio ? midis.length * 0.3 + 0.5 : 1.4);
 }
 
-function spiele(art) {
+async function spiele(art) {
   if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
   if (audio.state === 'suspended') audio.resume();
   stoppe();
+  const nr = ++spielNr;
   if (art === 'stopp') return;
+  const puffer = await ladeSamples();
+  if (nr !== spielNr) return;
   let t = audio.currentTime + 0.05;
   if (art === 'akkord' || art === 'arpeggio') {
-    for (const griff of gezeigteGriffe) t = schlageAn(griffMidi(griff), t, art === 'arpeggio');
+    for (const griff of gezeigteGriffe) t = schlageAn(puffer, griffMidi(griff), t, art === 'arpeggio');
     return;
   }
   if (art === 'beides' && gezeigteGriffe.length) {
     // nur der erste Griff als Begleitung, leiser, damit die Melodie vorne bleibt
-    griffMidi(gezeigteGriffe[0]).forEach((m, i) => spieleTon(m, t + i * 0.03, 0.22));
+    griffMidi(gezeigteGriffe[0]).forEach((m, i) => spieleTon(puffer, m, t + i * 0.03, 0.22));
     t += 0.15;
   }
-  melodie.forEach((m, i) => spieleTon(OFFEN_MIDI[m.s] + m.b, t + i * 0.45, 0.45));
+  melodie.forEach((m, i) => spieleTon(puffer, OFFEN_MIDI[m.s] + m.b, t + i * 0.45, 0.45));
 }
 const MELODIE_FARBE = { fill: '#FAD4E0', stroke: '#C2185B', txt: '#880E4F' };
 
