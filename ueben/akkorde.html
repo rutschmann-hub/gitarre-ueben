@@ -85,7 +85,8 @@
     .beschriftung-wahl #noten-btn.aktiv { background: #e6effa; border-color: #185FA5; color: #185FA5; font-weight: 600; }
     #griffbrett.frei { cursor: crosshair; }
     .beschriftung-wahl #melodie-btn.aktiv { background: #fde7ee; border-color: #C2185B; color: #C2185B; }
-    #melodie-loeschen[hidden] { display: none; }
+    .beschriftung-wahl #bass-btn.aktiv { background: #efe4d8; border-color: #5D4037; color: #5D4037; }
+    #melodie-loeschen[hidden], #bass-loeschen[hidden] { display: none; }
     .abspielen { display: flex; justify-content: center; align-items: center; gap: 0.35rem; flex-wrap: wrap; margin-top: 10px; }
     .abspielen .klein { font-size: 12px; color: #777; margin-right: 0.2rem; }
     .abspielen button {
@@ -148,6 +149,8 @@
           <button id="leer-btn" title="Leeres Griffbrett – Töne per Klick setzen, Klick auf einen gesetzten Ton entfernt ihn">Leeres Griffbrett</button>
           <button id="melodie-btn" title="Melodietöne per Klick setzen; sie bleiben beim Wechsel des Akkords liegen">Melodie</button>
           <button id="melodie-loeschen" title="Alle Melodietöne entfernen" hidden>Melodie löschen</button>
+          <button id="bass-btn" title="Einen Basston per Klick setzen; er klingt beim Anhören unter Akkord und Melodie mit und bleibt beim Akkordwechsel liegen">Bass</button>
+          <button id="bass-loeschen" title="Basston entfernen" hidden>Bass löschen</button>
         </div>
       </div>
       <div class="akkord-titel" id="akkord-name">–</div>
@@ -406,10 +409,10 @@ function zeichne(griffe, akkord) {
     ap(t);
   });
 
-  if (eigene) { zeichneMelodie(ap, eigenerBezugsTon()); zeichneEigene(ap, C); return; }
+  if (eigene) { zeichneUnterlegtes(ap, eigenerBezugsTon()); zeichneEigene(ap, C); return; }
 
   griffe = griffe.filter(g => g.ergebnis);
-  if (!griffe.length) { zeichneMelodie(ap, akkord.wurzel); return; }
+  if (!griffe.length) { zeichneUnterlegtes(ap, akkord.wurzel); return; }
 
   griffe.forEach(({ ergebnis, u }) => {
     const gegriffen = ergebnis.griff.filter(b => b !== null && b > 0);
@@ -419,8 +422,8 @@ function zeichne(griffe, akkord) {
       height: (SC - 1) * sH + 8, fill: VOICING_COLORS[u].hl, rx: 4, opacity: C.hlOp }));
   });
 
-  // Melodie über dem Griffbereich, aber unter den Akkordpunkten
-  zeichneMelodie(ap, akkord.wurzel);
+  // Bass und Melodie über dem Griffbereich, aber unter den Akkordpunkten
+  zeichneUnterlegtes(ap, akkord.wurzel);
 
   // Gedämpfte Saiten sind bei allen Umkehrungen eines Saitensatzes dieselben
   griffe[0].ergebnis.griff.forEach((bund, s) => {
@@ -469,6 +472,9 @@ let eigene = null;
 // Sie liegen hinter den Akkordpunkten und bleiben beim Akkordwechsel stehen.
 let melodie = [];
 let melodieModus = false;
+// Basston { s, b } oder null: nur einer, ein Klick an anderer Stelle versetzt ihn
+let bass = null;
+let bassModus = false;
 
 // ── Anhören ──────────────────────────────────────────────────────
 // Jazzgitarren-Samples (FluidR3, CC BY 3.0, siehe assets/samples/jazzgitarre/QUELLE.txt)
@@ -614,6 +620,14 @@ function schlageAn(puffer, midis, start, arpeggio) {
   return start + (arpeggio ? midis.length * 0.3 + 0.5 : 1.4);
 }
 
+// Damit der Basston wirklich unten liegt, rutscht er oktavweise unter den tiefsten anderen Ton
+function bassMidi() {
+  const tiefster = Math.min(...gezeigteGriffe.flatMap(griffMidi), ...melodie.map(m => OFFEN_MIDI[m.s] + m.b));
+  let midi = OFFEN_MIDI[bass.s] + bass.b;
+  while (midi >= tiefster) midi -= 12;
+  return midi;
+}
+
 async function spiele(art) {
   if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
   if (audio.state === 'suspended') audio.resume();
@@ -623,8 +637,12 @@ async function spiele(art) {
   const puffer = await ladeSamples();
   if (nr !== spielNr) return;
   let t = audio.currentTime + 0.05;
+  const spieleBass = start => { if (bass) spieleTon(puffer, bassMidi(), start, 0.4); };
   if (art === 'akkord' || art === 'arpeggio') {
-    for (const griff of gezeigteGriffe) t = schlageAn(puffer, griffMidi(griff), t, art === 'arpeggio');
+    for (const griff of gezeigteGriffe) {
+      spieleBass(t);
+      t = schlageAn(puffer, griffMidi(griff), t, art === 'arpeggio');
+    }
     return;
   }
   if (art === 'beides' && gezeigteGriffe.length) {
@@ -632,34 +650,43 @@ async function spiele(art) {
     griffMidi(gezeigteGriffe[0]).forEach((m, i) => spieleTon(puffer, m, t + i * 0.03, 0.22));
     t += 0.15;
   }
-  melodie.forEach((m, i) => spieleTon(puffer, OFFEN_MIDI[m.s] + m.b, t + i * 0.45, 0.45));
+  melodie.forEach((m, i) => {
+    if (i % 6 === 0) spieleBass(t + i * 0.45);   // neu anschlagen, bevor er verklungen ist
+    spieleTon(puffer, OFFEN_MIDI[m.s] + m.b, t + i * 0.45, 0.45);
+  });
 }
 const MELODIE_FARBE = { fill: '#FAD4E0', stroke: '#C2185B', txt: '#880E4F' };
 
-// Stufen der Melodie beziehen sich auf den Grundton des gezeigten Akkords
-function zeichneMelodie(ap, wurzel) {
-  for (const { s, b } of melodie) {
+const BASS_FARBE    = { fill: '#E6D5C3', stroke: '#5D4037', txt: '#3E2723' };
+
+// Stufen von Bass und Melodie beziehen sich auf den Grundton des gezeigten Akkords.
+// Beide sind größer als Akkordpunkte: liegt ein Akkordton darauf, bleibt ein Rand sichtbar.
+function zeichneUnterlegtes(ap, wurzel) {
+  const punkt = ({ s, b }, farbe, form) => {
     const pc  = (OFFEN_MIDI[s] + b) % 12;
     const cx  = b === 0 ? L - 16 : L + (b - 0.5) * fW;
     const cy  = T + zeile(s) * sH;
     const lbl = beschriftung === 'ton' ? NOTEN_B[pc] : STUFE_VON_HALBTON[(pc - wurzel + 12) % 12];
-    // etwas größer als Akkordpunkte: liegt ein Akkordton darauf, bleibt ein Ring sichtbar
-    ap(mk('circle', { cx, cy, r: 11, fill: MELODIE_FARBE.fill, stroke: MELODIE_FARBE.stroke,
-      'stroke-width': 1.5, 'stroke-dasharray': '3 2' }));
+    ap(form(cx, cy));
     const fs = lbl.length > 2 ? 7.5 : lbl.length > 1 ? 8.5 : 9.5;
-    const t = tx(lbl, cx, cy + 3.5, fs, MELODIE_FARBE.txt, 'middle');
+    const t = tx(lbl, cx, cy + 3.5, fs, farbe.txt, 'middle');
     t.setAttribute('class', 'hand');
     ap(t);
-  }
+  };
+  if (bass) punkt(bass, BASS_FARBE, (cx, cy) => mk('rect', { x: cx - 11.5, y: cy - 11.5, width: 23, height: 23, rx: 3,
+    fill: BASS_FARBE.fill, stroke: BASS_FARBE.stroke, 'stroke-width': 1.5 }));
+  for (const m of melodie) punkt(m, MELODIE_FARBE, (cx, cy) => mk('circle', { cx, cy, r: 11,
+    fill: MELODIE_FARBE.fill, stroke: MELODIE_FARBE.stroke, 'stroke-width': 1.5, 'stroke-dasharray': '3 2' }));
 }
 
-function melodieLegende() {
-  if (!melodie.length) return;
-  document.getElementById('legende').insertAdjacentHTML('beforeend', `
+function unterlegtesLegende() {
+  const eintrag = (farbe, stil, text) => document.getElementById('legende').insertAdjacentHTML('beforeend', `
     <span class="legend-item">
-      <span class="legend-dot" style="background:${MELODIE_FARBE.fill};border-color:${MELODIE_FARBE.stroke};border-style:dashed"></span>
-      Melodie
+      <span class="legend-dot" style="background:${farbe.fill};border-color:${farbe.stroke};${stil}"></span>
+      ${text}
     </span>`);
+  if (melodie.length) eintrag(MELODIE_FARBE, 'border-style:dashed', 'Melodie');
+  if (bass) eintrag(BASS_FARBE, 'border-radius:3px', `Bass ${NOTEN_B[(OFFEN_MIDI[bass.s] + bass.b) % 12]}`);
 }
 
 // Halbtonabstände zum Grundton → Namenszusatz. Reihenfolge = Rang bei gleichwertigen Treffern.
@@ -806,10 +833,12 @@ function aktualisiere() {
   document.querySelectorAll('[data-beschriftung]').forEach(b =>
     b.classList.toggle('aktiv', b.dataset.beschriftung === beschriftung));
   document.getElementById('leer-btn').classList.toggle('aktiv', !!eigene);
-  document.getElementById('griffbrett').classList.toggle('frei', !!eigene || melodieModus);
+  document.getElementById('griffbrett').classList.toggle('frei', !!eigene || melodieModus || bassModus);
   document.getElementById('melodie-btn').classList.toggle('aktiv', melodieModus);
   document.getElementById('noten-btn').classList.toggle('aktiv', notenAn);
   document.getElementById('melodie-loeschen').hidden = !melodie.length;
+  document.getElementById('bass-btn').classList.toggle('aktiv', bassModus);
+  document.getElementById('bass-loeschen').hidden = !bass;
 
   if (eigene) {
     const toene = eigeneToene();
@@ -817,7 +846,7 @@ function aktualisiere() {
     zeigeAkkordName(v.length ? v[0].name : 'Eigene Töne');
     document.getElementById('akkord-info').textContent = vorschlagText(toene, false);
     document.getElementById('legende').innerHTML = '';
-    melodieLegende();
+    unterlegtesLegende();
     gezeigteGriffe = eigene.some(b => b !== null) ? [eigene] : [];
     zeichneNoten(toene.length ? [{ farbe: '#1a1a1a', toene: toene.map(t => ({ midi: t.midi, name: NOTEN_B[t.pc] })) }] : []);
     abspielKnoepfe();
@@ -836,7 +865,7 @@ function aktualisiere() {
     ? `${akkord.name} · ${voicing.label} · Saiten ${satzName(satz)} · ` + griffe.map(g => `${g.u === 0 ? 'Gr.' : g.u + '. Umk.'} ${griffText(g)}`).join(' | ')
     : `${akkord.name} · ${voicing.label}${akkord.fest ? '' : ' · ' + UMKEHRUNGEN[wahl.umkehrung]} · Saiten ${satzName(satz)} · ${griffText(griffe[0])}`;
   zeigeLegende(akkord);
-  melodieLegende();
+  unterlegtesLegende();
   gezeigteGriffe = griffe.filter(g => g.ergebnis).map(g => g.ergebnis.griff);
   zeichneNoten(griffe.filter(g => g.ergebnis).map(({ ergebnis, u }) => ({
     farbe: VOICING_COLORS[u].stroke,
@@ -851,7 +880,7 @@ function aktualisiere() {
 }
 
 function speichere() {
-  try { localStorage.setItem(STATE_KEY, JSON.stringify({ ...wahl, beschriftung, eigene, melodie, notenAn })); } catch (e) {}
+  try { localStorage.setItem(STATE_KEY, JSON.stringify({ ...wahl, beschriftung, eigene, melodie, bass, notenAn })); } catch (e) {}
 }
 
 document.querySelector('.auswahl').addEventListener('click', e => {
@@ -879,7 +908,7 @@ document.querySelectorAll('[data-beschriftung]').forEach(b =>
 
 document.getElementById('leer-btn').addEventListener('click', () => {
   eigene = Array(6).fill(null);
-  melodieModus = false;
+  melodieModus = bassModus = false;
   aktualisiere();
 });
 document.querySelector('.abspielen').addEventListener('click', e => {
@@ -892,10 +921,20 @@ document.getElementById('noten-btn').addEventListener('click', () => {
 });
 document.getElementById('melodie-btn').addEventListener('click', () => {
   melodieModus = !melodieModus;
+  bassModus = false;
   aktualisiere();
 });
 document.getElementById('melodie-loeschen').addEventListener('click', () => {
   melodie = [];
+  aktualisiere();
+});
+document.getElementById('bass-btn').addEventListener('click', () => {
+  bassModus = !bassModus;
+  melodieModus = false;
+  aktualisiere();
+});
+document.getElementById('bass-loeschen').addEventListener('click', () => {
+  bass = null;
   aktualisiere();
 });
 
@@ -915,6 +954,12 @@ const tipEl = document.getElementById('vorschlag-tip');
 griffbrettEl.addEventListener('click', e => {
   const p = position(e);
   if (!p) return;
+  if (bassModus) {
+    bass = bass && bass.s === p.s && bass.b === p.b ? null : p;
+    aktualisiere();
+    zeigeTip(e);
+    return;
+  }
   if (melodieModus) {
     const i = melodie.findIndex(m => m.s === p.s && m.b === p.b);
     if (i >= 0) melodie.splice(i, 1); else melodie.push(p);
@@ -944,8 +989,9 @@ try {
   const s = JSON.parse(localStorage.getItem(STATE_KEY) || '{}');
   if (Array.isArray(s.eigene) && s.eigene.length === 6 &&
       s.eigene.every(b => b === null || (Number.isInteger(b) && b >= 0 && b <= BUENDE))) eigene = s.eigene;
-  if (Array.isArray(s.melodie)) melodie = s.melodie.filter(m => m && Number.isInteger(m.s) && m.s >= 0 && m.s < 6 &&
-      Number.isInteger(m.b) && m.b >= 0 && m.b <= BUENDE).map(({ s, b }) => ({ s, b }));
+  const gueltig = m => m && Number.isInteger(m.s) && m.s >= 0 && m.s < 6 && Number.isInteger(m.b) && m.b >= 0 && m.b <= BUENDE;
+  if (Array.isArray(s.melodie)) melodie = s.melodie.filter(gueltig).map(({ s, b }) => ({ s, b }));
+  if (gueltig(s.bass)) bass = { s: s.bass.s, b: s.bass.b };
   if (BEZUEGE.some(b => b.key === s.bezug)) wahl.bezug = s.bezug;
   if (Number.isInteger(s.tonart) && s.tonart >= 0 && s.tonart < 12) wahl.tonart = s.tonart;
   if (akkordeImBezug()[s.akkord]) wahl.akkord = s.akkord;

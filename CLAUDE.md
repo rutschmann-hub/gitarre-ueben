@@ -60,7 +60,7 @@ Lokale localStorage-Keys (nicht überschneiden!):
 - `gitueben_pro_geuebt` – Pfeile-pro-Zähler
 - `gitueben_sequenzen`, `gitueben_sequenzen_dirty` – Sequenzen + „noch nicht hochgeladen“-Flag
 - `gitueben_protokoll` – Übungsprotokoll
-- `gitueben_akkorde_state` – Auswahl (Bezug, Tonart, Akkord, Voicing, Saitensatz, Umkehrung), Beschriftung, eigene Töne (`eigene`, Bund je Saite) Melodietöne (`melodie`, Liste aus Saite + Bund) und ob das Notensystem an ist (`notenAn`) auf der Akkorde-Seite
+- `gitueben_akkorde_state` – Auswahl (Bezug, Tonart, Akkord, Voicing, Saitensatz, Umkehrung), Beschriftung, eigene Töne (`eigene`, Bund je Saite), Melodietöne (`melodie`, Liste aus Saite + Bund), Basston (`bass`, Saite + Bund oder `null`) und ob das Notensystem an ist (`notenAn`) auf der Akkorde-Seite
 - `akkordGriffbrett.v1` – Griffbrett-Widget-Zustand
 - `gitueben_migrated`, `gitueben_migrated_grundton` – einmalige Migrationen erledigt
 - `gitueben_progress` – Altlast aus dem GitHub-Sync, wird nur noch einmalig für Sequenzen ausgelesen
