@@ -56,7 +56,7 @@
       border-radius: 999px; padding: 4px 14px;
     }
 
-    .beschriftung-wahl { display: flex; gap: 0.3rem; margin-left: auto; }
+    .beschriftung-wahl { flex-wrap: wrap; display: flex; gap: 0.3rem; margin-left: auto; }
     .beschriftung-wahl button {
       padding: 4px 11px; border-radius: 6px; border: 1px solid #ccc;
       background: #f5f5f5; color: #555; cursor: pointer; font-size: 12px; font-family: inherit;
@@ -66,9 +66,9 @@
     /* Griffbrett und Notensystem nebeneinander, auf schmalen Bildschirmen untereinander */
     .fb-reihe { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
     .fb-reihe .fb-scroll { flex: 1 1 560px; min-width: 0; }
-    .noten-box { flex: 0 0 auto; display: flex; justify-content: center; }
+    .noten-box { flex: 0 1 auto; max-width: 100%; display: flex; justify-content: center; }
     .noten-box[hidden] { display: none; }
-    #notensystem { display: block; height: auto; }
+    #notensystem { display: block; height: auto; max-width: 100%; }
     /* Jazz-Notenschrift Petaluma (Steinberg, SIL Open Font License, siehe assets/fonts/Petaluma-OFL.txt) */
     @font-face { font-family: 'Petaluma'; src: url('../assets/fonts/Petaluma.woff2') format('woff2'); font-display: block; }
     @font-face { font-family: 'Petaluma Script'; src: url('../assets/fonts/PetalumaScript.woff2') format('woff2'); font-display: swap; }
@@ -134,7 +134,7 @@
       <span class="auswahl-label">Akkord</span>    <div class="auswahl-reihe" id="wahl-akkord"></div>
       <span class="auswahl-label">Voicing</span>   <div class="auswahl-reihe" id="wahl-voicing"></div>
       <span class="auswahl-label">Saiten</span>    <div class="auswahl-reihe" id="wahl-satz"></div>
-      <span class="auswahl-label">Umkehrung</span> <div class="auswahl-reihe" id="wahl-umkehrung"></div>
+      <span class="auswahl-label" id="label-umkehrung">Umkehrung</span> <div class="auswahl-reihe" id="wahl-umkehrung"></div>
     </div>
 
     <div class="card fb-card">
@@ -218,6 +218,12 @@ const AKKORDE = [
   { bezug: 'quarten', zusatz: '6/9 ohne 1',    fest: true, stufen: ['3', '6', '2', '5'],      halbtoene: [4, 9, 14, 19] },
   { bezug: 'quarten', zusatz: '6/9 ohne 3',    fest: true, stufen: ['6', '2', '5', '1'],      halbtoene: [9, 14, 19, 24] },
   { bezug: 'quarten', zusatz: '6/9', knopf: 'So What', fest: true, stufen: ['6', '2', '5', '1', '3'], halbtoene: [9, 14, 19, 24, 28] },
+  // Diatonische Quart-Akkorde (leiter): auf jeder Tonleiterstufe vier Töne in leitereigenen
+  // Quarten. Statt Umkehrungen wählt man die Stufe, auf der der Stapel beginnt.
+  { bezug: 'quarten', zusatz: ' Dur in Quarten', knopf: 'Dur-Leiter', leiter: true,
+    stufen: ['1', '2', '3', '4', '5', '6', '7'],   halbtoene: [0, 2, 4, 5, 7, 9, 11] },
+  { bezug: 'quarten', zusatz: ' Dorisch in Quarten', knopf: 'Dorisch', leiter: true,
+    stufen: ['1', '2', 'b3', '4', '5', '6', 'b7'], halbtoene: [0, 2, 3, 5, 7, 9, 10] },
 ];
 
 // gedroppt: Indizes der engen Lage (0 = tiefster Ton), die eine Oktave tiefer wandern.
@@ -241,7 +247,7 @@ const VOICINGS_3 = [
 // große Sexte zwischen Nachbarsaiten, das ergibt Spannen von 5–6 Bünden.
 const benachbart = n => [...Array(7 - n).keys()].map(a => [...Array(n).keys()].map(i => a + i));
 const VOICINGS_Q = [3, 4, 5].map(n => ({ key: 'quarten', label: 'Quartschichtung', quarten: true, saetze: benachbart(n) }));
-const voicingsFuer = akkord => akkord.bezug === 'quarten' ? [VOICINGS_Q[akkord.stufen.length - 3]]
+const voicingsFuer = akkord => akkord.bezug === 'quarten' ? [VOICINGS_Q[akkord.leiter ? 1 : akkord.stufen.length - 3]]
   : akkord.stufen.length === 3 ? VOICINGS_3 : VOICINGS;
 // tonart = Halbtöne über C-Dur bzw. A-Moll; derselbe Wert ergibt in Dur und Moll
 // dieselben fünf Töne (C-Dur ↔ A-Moll, D♭-Dur ↔ B♭-Moll …). Bei den Septakkorden
@@ -268,6 +274,8 @@ const VOICING_COLORS = [
   {fill:'#BAECD1', stroke:'#1A7A42', hl:'#e6f9ee', txt:'#0E5C2E'},
   {fill:'#EBD5F8', stroke:'#7B2FBE', hl:'#f6eafc', txt:'#4A1880'},
 ];
+// Tonleitern haben sieben Stapel: Farben wiederholen sich, Nachbarn bleiben unterscheidbar
+const farbeFuer = u => VOICING_COLORS[u % VOICING_COLORS.length];
 const DARK_MQ = window.matchMedia('(prefers-color-scheme: dark)');
 function fbColors() {
   return DARK_MQ.matches
@@ -343,7 +351,8 @@ function berechneGriff(akkord, voicing, satz, umkehrung) {
 // Quartenstapel in fester Reihenfolge, tiefste Oktave innerhalb der Bünde
 function quartenGriff(akkord, satz, umkehrung) {
   const n = akkord.halbtoene.length;
-  const reihe = [...Array(n).keys()].map(i => (umkehrung + i) % n);
+  const reihe = akkord.leiter ? [0, 3, 6, 9].map(i => (umkehrung + i) % n)
+    : [...Array(n).keys()].map(i => (umkehrung + i) % n);
   // hochgelegte Töne so weit nach oben, dass der Stapel von unten nach oben steigt
   const h = [];
   for (const k of reihe) {
@@ -414,12 +423,13 @@ function zeichne(griffe, akkord) {
   griffe = griffe.filter(g => g.ergebnis);
   if (!griffe.length) { zeichneUnterlegtes(ap, akkord.wurzel); return; }
 
-  griffe.forEach(({ ergebnis, u }) => {
+  // sieben Griffbereiche nebeneinander würden sich überdecken, dort zeigen nur die Linien den Stapel
+  if (!akkord.leiter || griffe.length === 1) griffe.forEach(({ ergebnis, u }) => {
     const gegriffen = ergebnis.griff.filter(b => b !== null && b > 0);
     if (!gegriffen.length) return;
     const lo = Math.min(...gegriffen), hi = Math.max(...gegriffen);
     ap(mk('rect', { x: L + (lo - 1) * fW, y: T - 4, width: (hi - lo + 1) * fW,
-      height: (SC - 1) * sH + 8, fill: VOICING_COLORS[u].hl, rx: 4, opacity: C.hlOp }));
+      height: (SC - 1) * sH + 8, fill: farbeFuer(u).hl, rx: 4, opacity: C.hlOp }));
   });
 
   // Bass und Melodie über dem Griffbereich, aber unter den Akkordpunkten
@@ -430,8 +440,14 @@ function zeichne(griffe, akkord) {
     if (bund === null) ap(tx('✕', L - 16, T + zeile(s) * sH + 4, 11, C.mute, 'middle'));
   });
 
+  if (akkord.leiter) griffe.forEach(({ ergebnis, u }) => {
+    const punkte = ergebnis.griff.map((b, s) => b === null ? null
+      : `${b === 0 ? L - 16 : L + (b - 0.5) * fW},${T + zeile(s) * sH}`).filter(Boolean).join(' ');
+    ap(mk('polyline', { points: punkte, fill: 'none', stroke: farbeFuer(u).stroke, 'stroke-width': 2 }));
+  });
+
   griffe.forEach(({ ergebnis, u }) => {
-    const col = VOICING_COLORS[u];
+    const col = farbeFuer(u);
     ergebnis.griff.forEach((bund, s) => {
       if (bund === null) return;
       const cy  = T + zeile(s) * sH;
@@ -450,14 +466,14 @@ function zeichne(griffe, akkord) {
   });
 }
 
-function zeigeLegende(akkord) {
+function zeigeLegende(stufen) {
   // bei „Alle“ ersetzen die farbigen Umkehrungs-Knöpfe die Legende
   if (wahl.umkehrung === 'alle') {
     document.getElementById('legende').innerHTML = '';
     return;
   }
-  const col = VOICING_COLORS[wahl.umkehrung];
-  document.getElementById('legende').innerHTML = akkord.stufen.map(st => `
+  const col = farbeFuer(wahl.umkehrung);
+  document.getElementById('legende').innerHTML = stufen.map(st => `
     <span class="legend-item">
       <span class="legend-dot${st === '1' ? ' root' : ''}" style="background:${col.fill};border-color:${col.stroke}"></span>
       ${ivDisp(st)} (${STUFEN_NAMEN[st] || st})
@@ -797,7 +813,7 @@ function knoepfe(id, eintraege, aktiv, feld, klasse = '') {
     `<button class="btn btn-sm wahl-btn ${klasse}${wert === aktiv ? ' aktiv' : ''}" data-feld="${feld}" data-wert="${wert}" style="${stil}">${label}</button>`
   ).join('');
 }
-const umkStil = u => `--umk-txt:${VOICING_COLORS[u].txt};--umk-stroke:${VOICING_COLORS[u].stroke};--umk-hl:${VOICING_COLORS[u].hl}`;
+const umkStil = u => `--umk-txt:${farbeFuer(u).txt};--umk-stroke:${farbeFuer(u).stroke};--umk-hl:${farbeFuer(u).hl}`;
 // Stufenfolge von tief nach hoch, wie sie im gewählten Voicing tatsächlich auf den Saiten liegt.
 // Liegt der Griff außerhalb des Griffbretts, die Reihenfolge der engen Lage ab dem Basston.
 function stufenfolge(akkord, voicing, satz, u) {
@@ -826,8 +842,10 @@ function aktualisiere() {
   knoepfe('wahl-satz', voicing.saetze.map((s, i) => [i, satzName(s)]), wahl.satz, 'satz');
   knoepfe('wahl-umkehrung', akkord.fest ? [[0, stufenfolge(akkord, voicing, satz, 0), umkStil(0)]]
     : [...akkord.stufen.map((_, u) => [u, stufenfolge(akkord, voicing, satz, u), umkStil(u)]), ['alle', 'Alle']], wahl.umkehrung, 'umkehrung');
+  document.getElementById('label-umkehrung').textContent = akkord.leiter ? 'Stufe' : 'Umkehrung';
   document.querySelectorAll('#wahl-umkehrung .wahl-btn').forEach((b, u) => {
-    if (b.dataset.wert !== 'alle') { b.classList.add('umk-btn'); b.title = akkord.fest ? 'feste Form, keine Umkehrungen' : UMKEHRUNGEN[u]; }
+    if (b.dataset.wert !== 'alle') { b.classList.add('umk-btn'); b.title = akkord.fest ? 'feste Form, keine Umkehrungen'
+      : akkord.leiter ? `Quartenstapel ab Stufe ${ivDisp(akkord.stufen[u])}` : UMKEHRUNGEN[u]; }
   });
 
   document.querySelectorAll('[data-beschriftung]').forEach(b =>
@@ -857,18 +875,21 @@ function aktualisiere() {
 
   const umk = wahl.umkehrung === 'alle' ? akkord.stufen.map((_, u) => u) : [wahl.umkehrung];
   const griffe = umk.map(u => ({ u, ergebnis: berechneGriff(akkord, voicing, satz, u) }));
+  // Tonleiter in der Reihenfolge auf dem Hals zeigen und spielen, nicht ab Stufe 1
+  if (akkord.leiter) griffe.sort((a, b) => Math.min(...griffMidi(a.ergebnis.griff)) - Math.min(...griffMidi(b.ergebnis.griff)));
+  const lage = u => akkord.leiter ? `ab ${ivDisp(akkord.stufen[u])}` : UMKEHRUNGEN[u];
   const griffText = g => g.ergebnis
     ? g.ergebnis.griff.map(b => b === null ? 'x' : b).join(' ')
     : `liegt nicht innerhalb der Bünde 0–${BUENDE}`;
   zeigeAkkordName(akkord.name);
   document.getElementById('akkord-info').textContent = wahl.umkehrung === 'alle'
-    ? `${akkord.name} · ${voicing.label} · Saiten ${satzName(satz)} · ` + griffe.map(g => `${g.u === 0 ? 'Gr.' : g.u + '. Umk.'} ${griffText(g)}`).join(' | ')
-    : `${akkord.name} · ${voicing.label}${akkord.fest ? '' : ' · ' + UMKEHRUNGEN[wahl.umkehrung]} · Saiten ${satzName(satz)} · ${griffText(griffe[0])}`;
-  zeigeLegende(akkord);
+    ? `${akkord.name} · ${voicing.label} · Saiten ${satzName(satz)} · ` + griffe.map(g => `${akkord.leiter ? lage(g.u) + ':' : g.u === 0 ? 'Gr.' : g.u + '. Umk.'} ${griffText(g)}`).join(' | ')
+    : `${akkord.name} · ${voicing.label}${akkord.fest ? '' : ' · ' + lage(wahl.umkehrung)} · Saiten ${satzName(satz)} · ${griffText(griffe[0])}`;
+  zeigeLegende(akkord.leiter ? griffe[0].ergebnis.stufen.filter(Boolean) : akkord.stufen);
   unterlegtesLegende();
   gezeigteGriffe = griffe.filter(g => g.ergebnis).map(g => g.ergebnis.griff);
   zeichneNoten(griffe.filter(g => g.ergebnis).map(({ ergebnis, u }) => ({
-    farbe: VOICING_COLORS[u].stroke,
+    farbe: farbeFuer(u).stroke,
     toene: ergebnis.griff.map((b, s) => b === null ? null : {
       midi: OFFEN_MIDI[s] + b,
       name: spellNote(akkord.grundton, (OFFEN_MIDI[s] + b) % 12, ergebnis.stufen[s]),
