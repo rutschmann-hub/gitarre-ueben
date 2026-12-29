@@ -80,6 +80,10 @@
     }
     .akkord-titel .zusatz { font-size: 0.6em; vertical-align: 0.55em; margin-left: 0.04em; }
     .akkord-titel .bass { font-size: 0.8em; }
+    .akkord-titel .zweitname {
+      display: inline-block; margin-left: 0.6em; padding: 0.1em 0.5em; border-radius: 8px;
+      font-size: 0.6em; vertical-align: 0.15em; background: #ececec; color: #777;
+    }
     .klang-quelle { margin-left: 8px; color: var(--text2); }
     #griffbrett .hand { font-family: 'Petaluma Script', sans-serif; }
     .beschriftung-wahl button:disabled { opacity: 0.45; cursor: default; }
@@ -804,12 +808,18 @@ function vorschlagText(toene, html) {
 }
 
 // „D♭maj7/F“ → Grundton groß, Zusatz hochgestellt, Bass nach dem Schrägstrich
-function zeigeAkkordName(name) {
-  const el = document.getElementById('akkord-name');
+function akkordHtml(name) {
   const m = name.match(/^([A-G][♭♯]*)(.*?)(\/[A-G][♭♯]*)?$/);
-  if (!m) { el.textContent = name; return; }
-  el.innerHTML = m[1] + (m[2] ? `<span class="zusatz">${m[2]}</span>` : '') + (m[3] ? `<span class="bass">${m[3]}</span>` : '');
+  if (!m) return name;
+  return m[1] + (m[2] ? `<span class="zusatz">${m[2]}</span>` : '') + (m[3] ? `<span class="bass">${m[3]}</span>` : '');
 }
+function zeigeAkkordName(name, zweitname) {
+  document.getElementById('akkord-name').innerHTML = akkordHtml(name) +
+    (zweitname ? `<span class="zweitname" title="${zweitname} hat dieselben Töne">= ${akkordHtml(zweitname)}</span>` : '');
+}
+// Dieselben vier Töne, von der kleinen Terz aus gezählt: Am7 = C6, Am7♭5 = Cm6
+const SECHSER = { 'm7': '6', 'm7♭5': 'm6' };
+const zweitname = akkord => SECHSER[akkord.zusatz] && NOTEN_B[(akkord.wurzel + 3) % 12] + SECHSER[akkord.zusatz];
 
 function knoepfe(id, eintraege, aktiv, feld, klasse = '') {
   document.getElementById(id).innerHTML = eintraege.map(([wert, label, stil = '']) =>
@@ -885,7 +895,7 @@ function aktualisiere() {
   const griffText = g => g.ergebnis
     ? g.ergebnis.griff.map(b => b === null ? 'x' : b).join(' ')
     : `liegt nicht innerhalb der Bünde 0–${BUENDE}`;
-  zeigeAkkordName(akkord.name);
+  zeigeAkkordName(akkord.name, zweitname(akkord));
   document.getElementById('akkord-info').textContent = wahl.umkehrung === 'alle'
     ? `${akkord.name} · ${voicing.label} · Saiten ${satzName(satz)} · ` + griffe.map(g => `${akkord.leiter ? lage(g.u) + ':' : g.u === 0 ? 'Gr.' : g.u + '. Umk.'} ${griffText(g)}`).join(' | ')
     : `${akkord.name} · ${voicing.label}${akkord.fest ? '' : ' · ' + lage(wahl.umkehrung)} · Saiten ${satzName(satz)} · ${griffText(griffe[0])}`;
