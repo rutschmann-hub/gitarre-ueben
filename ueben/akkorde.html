@@ -5,101 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Akkorde – Gitarrenübungen</title>
   <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/akkord-ui.css">
   <style>
-    /* Breite wie auf der Akkord-Bandit-Seite */
-    .container, .app-header-inner { max-width: 1330px; }
-    .auswahl, .fb-card { max-width: 1160px; }
-    .auswahl {
-      display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 0.9rem;
-      align-items: center; margin-bottom: 1rem;
-    }
-    .auswahl-label { font-size: 0.75rem; color: var(--text3); text-transform: uppercase; letter-spacing: 0.04em; }
-    .auswahl-reihe { display: flex; flex-wrap: wrap; gap: 0.35rem; }
-    .wahl-btn { border-color: var(--border); }
-    /* Auswahl in der Handschrift der Akkordsymbole; Pfeile fehlen in der Schrift → DM Mono */
-    .auswahl .wahl-btn, #tonart-sel { font-family: 'Petaluma Script', 'DM Mono', monospace; font-size: 1rem; }
-    .wahl-btn.aktiv { background: var(--accent); color: #fff; border-color: var(--accent); }
-    .tonart-nav { display: flex; align-items: center; gap: 0.35rem; margin-left: 0.5rem; }
-    #tonart-sel {
-      font: inherit; font-weight: 600; padding: 0.3rem 0.5rem; min-width: 4.5rem; text-align: center;
-      border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text);
-    }
-    .akkord-btn { display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
-    .akkord-btn small { font-size: 0.8rem; opacity: 0.7; }
-    /* Umkehrungs-Knöpfe in den Farben der Punkte auf dem Griffbrett */
-    .umk-btn { letter-spacing: 0.12em; }
-    .umk-btn:not(.aktiv) { color: var(--umk-txt); border-color: var(--umk-stroke); background: var(--umk-hl); }
-    .umk-btn.aktiv { background: var(--umk-stroke); border-color: var(--umk-stroke); }
-
-    /* Griffbrett-Fläche wie im Griffbrett-Widget des Akkord-Bandits */
-    .fb-card {
-      background: #fff; border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 0.5rem 0.6rem 0.6rem;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      color: #1a1a1a;
-    }
-    .fb-kopf {
-      display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;
-      margin-bottom: 10px;
-    }
-    .legend { display: flex; gap: 16px; flex-wrap: wrap; }
-    .legend-item { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #555; }
-    .legend-dot { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid; flex-shrink: 0; }
-    .legend-dot.root { border-width: 2.8px; }
-    .fb-scroll { overflow-x: auto; }
-    #griffbrett { display: block; width: 100%; min-width: 560px; height: auto; }
-    .akkord-desc {
-      display: block; width: fit-content; max-width: 100%;
-      margin: 10px auto 0;
-      font-size: 13px; color: #555; text-align: center;
-      background: #f3f4f6; border: 1px solid #ececec;
-      border-radius: 999px; padding: 4px 14px;
-    }
-
-    .beschriftung-wahl { flex-wrap: wrap; display: flex; gap: 0.3rem; margin-left: auto; }
-    .beschriftung-wahl button {
-      padding: 4px 11px; border-radius: 6px; border: 1px solid #ccc;
-      background: #f5f5f5; color: #555; cursor: pointer; font-size: 12px; font-family: inherit;
-    }
-    .beschriftung-wahl .trenner { width: 1px; background: #ddd; margin: 0 0.2rem; }
-    .fb-scroll { position: relative; }
     /* Griffbrett und Notensystem nebeneinander, auf schmalen Bildschirmen untereinander */
     .fb-reihe { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
     .fb-reihe .fb-scroll { flex: 1 1 560px; min-width: 0; }
     .noten-box { flex: 0 1 auto; max-width: 100%; display: flex; justify-content: center; }
     .noten-box[hidden] { display: none; }
     #notensystem { display: block; height: auto; max-width: 100%; }
-    /* Jazz-Notenschrift Petaluma (Steinberg, SIL Open Font License, siehe assets/fonts/Petaluma-OFL.txt) */
-    @font-face { font-family: 'Petaluma'; src: url('../assets/fonts/Petaluma.woff2') format('woff2'); font-display: block; }
-    @font-face { font-family: 'Petaluma Script'; src: url('../assets/fonts/PetalumaScript.woff2') format('woff2'); font-display: swap; }
     .smufl { font-family: 'Petaluma'; }
-    /* Akkordsymbol wie im Leadsheet: Grundton groß, Zusatz kleiner und hochgestellt */
-    .akkord-titel {
-      text-align: center; margin: 2px 0 6px;
-      font-family: 'Petaluma Script', 'Fraunces', serif; font-size: 44px; line-height: 1.1; color: #1a1a1a;
-    }
-    .akkord-titel .zusatz { font-size: 0.6em; vertical-align: 0.55em; margin-left: 0.04em; }
-    .akkord-titel .bass { font-size: 0.8em; }
-    .akkord-titel .zweitname {
-      display: inline-block; margin-left: 0.6em; padding: 0.1em 0.5em; border-radius: 8px;
-      font-size: 0.6em; vertical-align: 0.15em; background: #ececec; color: #777;
-    }
-    .klang-quelle { margin-left: 8px; color: var(--text2); }
-    #griffbrett .hand { font-family: 'Petaluma Script', sans-serif; }
-    .beschriftung-wahl button:disabled { opacity: 0.45; cursor: default; }
-    .beschriftung-wahl #noten-btn.aktiv { background: #e6effa; border-color: #185FA5; color: #185FA5; font-weight: 600; }
-    #griffbrett.frei { cursor: crosshair; }
-    .beschriftung-wahl #melodie-btn.aktiv { background: #fde7ee; border-color: #C2185B; color: #C2185B; }
-    .beschriftung-wahl #bass-btn.aktiv { background: #efe4d8; border-color: #5D4037; color: #5D4037; }
-    #melodie-loeschen[hidden], #bass-loeschen[hidden] { display: none; }
-    .abspielen { display: flex; justify-content: center; align-items: center; gap: 0.35rem; flex-wrap: wrap; margin-top: 10px; }
-    .abspielen .klein { font-size: 12px; color: #777; margin-right: 0.2rem; }
-    .abspielen button {
-      padding: 4px 11px; border-radius: 6px; border: 1px solid #ccc;
-      background: #f5f5f5; color: #333; cursor: pointer; font-size: 12px; font-family: inherit;
-    }
-    .abspielen button:hover:not(:disabled) { background: #e8e8e8; }
-    .abspielen button:disabled { opacity: 0.4; cursor: default; }
+
+    /* Melodie und Bass in den Farben ihrer Punkte */
+    .werkzeug #melodie-btn.aktiv { background: #fde7ee; border-color: #C2185B; color: #C2185B; }
+    .werkzeug #bass-btn.aktiv { background: #efe4d8; border-color: #5D4037; color: #5D4037; }
+
+    .abspielen { justify-content: center; margin-top: 10px; }
+    .abspielen .klein { font-size: 0.75rem; color: var(--text2); }
+    .klang-quelle { margin-left: 8px; }
     .vorschlag-tip {
       position: absolute; pointer-events: none; z-index: 5; display: none;
       background: #1a1a1a; color: #fff; font-size: 12px; line-height: 1.45;
@@ -108,7 +30,6 @@
     }
     .vorschlag-tip b { font-size: 14px; }
     .vorschlag-tip .klein { color: #bbb; font-size: 11px; }
-    .beschriftung-wahl button.aktiv { background: #e6effa; border-color: #185FA5; color: #185FA5; font-weight: 600; }
   </style>
 </head>
 <body>
@@ -119,33 +40,27 @@
   </div>
 </header>
 
-<main class="main">
-  <div class="container">
-    <div class="page-hero">
-      <h1 class="page-hero-title">Akkorde</h1>
-      <p class="page-hero-subtitle">Griffbilder auf dem Griffbrett</p>
-    </div>
-
+<main class="akkord-seite">
     <div class="auswahl">
       <span class="auswahl-label">Tonart</span>
-      <div class="auswahl-reihe">
+      <div class="auswahl-reihe breit">
         <div class="auswahl-reihe" id="wahl-bezug"></div>
-        <div class="tonart-nav">
+        <div class="schritt-wahl">
           <button class="btn btn-sm wahl-btn" data-feld="tonart-schritt" data-wert="-1" aria-label="Tonart einen Halbton tiefer">←</button>
           <select id="tonart-sel" aria-label="Tonart wählen"></select>
           <button class="btn btn-sm wahl-btn" data-feld="tonart-schritt" data-wert="1" aria-label="Tonart einen Halbton höher">→</button>
         </div>
       </div>
-      <span class="auswahl-label">Akkord</span>    <div class="auswahl-reihe" id="wahl-akkord"></div>
+      <span class="auswahl-label">Akkord</span>    <div class="auswahl-reihe breit" id="wahl-akkord"></div>
       <span class="auswahl-label">Voicing</span>   <div class="auswahl-reihe" id="wahl-voicing"></div>
       <span class="auswahl-label">Saiten</span>    <div class="auswahl-reihe" id="wahl-satz"></div>
-      <span class="auswahl-label" id="label-umkehrung">Umkehrung</span> <div class="auswahl-reihe" id="wahl-umkehrung"></div>
+      <span class="auswahl-label" id="label-umkehrung">Umkehrung</span> <div class="auswahl-reihe breit" id="wahl-umkehrung"></div>
     </div>
 
-    <div class="card fb-card">
+    <div class="fb-card">
       <div class="fb-kopf">
         <div class="legend" id="legende"></div>
-        <div class="beschriftung-wahl">
+        <div class="werkzeug">
           <button data-beschriftung="stufe">Stufen</button>
           <button data-beschriftung="ton">Töne</button>
           <span class="trenner"></span>
@@ -161,14 +76,14 @@
       <div class="akkord-titel" id="akkord-name">–</div>
       <div class="fb-reihe">
         <div class="fb-scroll">
-          <svg id="griffbrett" viewBox="0 0 760 162" role="img" aria-label="Griffbrett"></svg>
+          <svg id="griffbrett" class="griffbrett" viewBox="0 0 760 162" role="img" aria-label="Griffbrett"></svg>
           <div class="vorschlag-tip" id="vorschlag-tip"></div>
         </div>
         <div class="noten-box" id="noten-box" hidden>
           <svg id="notensystem" role="img" aria-label="Akkord im Notensystem"></svg>
         </div>
       </div>
-      <div class="abspielen">
+      <div class="werkzeug abspielen">
         <span class="klein">Anhören:</span>
         <button data-spiel="akkord" title="Akkord anschlagen">▶ Akkord</button>
         <button data-spiel="arpeggio" title="Akkordtöne nacheinander von tief nach hoch">▶ Arpeggio</button>
@@ -179,7 +94,6 @@
       </div>
       <p class="akkord-desc" id="akkord-info"></p>
     </div>
-  </div>
 </main>
 
 <script>
@@ -281,12 +195,7 @@ const VOICING_COLORS = [
 ];
 // Tonleitern haben sieben Stapel: Farben wiederholen sich, Nachbarn bleiben unterscheidbar
 const farbeFuer = u => VOICING_COLORS[u % VOICING_COLORS.length];
-const DARK_MQ = window.matchMedia('(prefers-color-scheme: dark)');
-function fbColors() {
-  return DARK_MQ.matches
-    ? {nut:'#9a9a9a', fret:'#aaa', string:'#9a8f86', inlay:'#5a534d', fretNum:'#888', strLbl:'#bbb', mute:'#ff6b6b', hlOp:0.32}
-    : {nut:'#555',    fret:'#888', string:'#444',    inlay:'#ccc',    fretNum:'#aaa', strLbl:'#666', mute:'#c33',    hlOp:0.70};
-}
+const FB_FARBEN = { nut: '#555', fret: '#888', string: '#444', inlay: '#ccc', fretNum: '#999', strLbl: '#666', mute: '#c33', hlOp: 0.70 };
 const NOTE_LETTERS = ['C','D','E','F','G','A','B'];
 const LETTER_SEMI  = { C:0, D:2, E:4, F:5, G:7, A:9, B:11 };
 function spellNote(rootName, pitchClass, ivStr) {
@@ -410,7 +319,7 @@ const GEIST_FARBE = { fill: '#f3f3f3', stroke: '#cfcfcf', txt: '#b0b0b0' };
 function zeichne(griffe, akkord) {
   const svg = document.getElementById('griffbrett');
   const ap = e => svg.appendChild(e);
-  const C = fbColors();
+  const C = FB_FARBEN;
   svg.innerHTML = '';
 
   ap(mk('rect', { x: L - 4, y: T - 2, width: 5, height: (SC - 1) * sH + 4, fill: C.nut }));
@@ -1065,7 +974,6 @@ try {
   notenAn = s.notenAn === true;
 } catch (e) {}
 
-DARK_MQ.addEventListener('change', aktualisiere);
 document.fonts?.ready.then(aktualisiere);
 aktualisiere();
 </script>

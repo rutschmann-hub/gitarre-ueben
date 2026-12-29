@@ -4,293 +4,60 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Akkord-Griffbilder</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/akkord-ui.css">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      font-size: 14px;
-      background: #ffffff;
-      color: #1a1a1a;
-    }
-
-    .akkord-widget {
-      width: 100%;
-      padding: 0.5rem 0.6rem 0.25rem;
-    }
-
-    select {
-      font-size: 13px;
-      padding: 5px 8px;
-      border-radius: 6px;
-      border: 1px solid #ccc;
-      background: #fff;
-      color: #1a1a1a;
-      cursor: pointer;
-    }
-    select:hover { border-color: #888; }
-    select:focus { outline: 2px solid #185FA5; outline-offset: 1px; }
-
-    .nav-btn {
-      padding: 5px 12px;
-      border-radius: 6px;
-      border: 1px solid #ccc;
-      background: #f5f5f5;
-      color: #1a1a1a;
-      cursor: pointer;
-      font-size: 14px;
-      line-height: 1;
-    }
-    .nav-btn:hover { background: #e8e8e8; }
-    .nav-btn:active { transform: scale(0.97); }
-
-    .badge {
-      font-size: 15px;
-      font-weight: 600;
-      color: #1a1a1a;
-      background: #f0f0f0;
-      border: 1px solid #ccc;
-      padding: 4px 13px;
-      border-radius: 6px;
-      min-width: 44px;
-      text-align: center;
-    }
-
-    .legend {
-      display: flex;
-      gap: 16px;
-      margin-bottom: 10px;
-      flex-wrap: wrap;
-    }
-    .legend-item {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 12px;
-      color: #555;
-    }
-    .legend-dot {
-      width: 13px;
-      height: 13px;
-      border-radius: 50%;
-      border: 1.5px solid #185FA5;
-      background: #B5D4F4;
-      flex-shrink: 0;
-    }
-    .legend-dot.root { border-width: 2.8px; }
-
-    #akkord-fb { width: 100%; height: auto; display: block; }
-    .fb-scroll { overflow-x: auto; }
-
-    .akkord-desc {
-      display: block; width: fit-content; max-width: 100%;
-      margin: 10px auto 0;
-      font-size: 13px; color: #555;
-      text-align: center;
-      background: #f3f4f6; border: 1px solid #ececec;
-      border-radius: 999px; padding: 4px 14px;
-    }
-
-    .inv-btn {
-      padding: 4px 11px;
-      border-radius: 6px;
-      border: 1px solid #ccc;
-      background: #f5f5f5;
-      color: #555;
-      cursor: pointer;
-      font-size: 12px;
-      font-family: monospace;
-      font-weight: 600;
-      letter-spacing: 0.03em;
-      transition: all 0.15s;
-      white-space: nowrap;
-    }
-    .inv-btn:hover { border-color: #888; }
-    #inv-btn-0 { border-color:#185FA5; color:#185FA5; background:rgba(24,95,165,.07); }
-    #inv-btn-1 { border-color:#C76B00; color:#C76B00; background:rgba(199,107,0,.07); }
-    #inv-btn-2 { border-color:#1A7A42; color:#1A7A42; background:rgba(26,122,66,.07); }
-    #inv-btn-3 { border-color:#7B2FBE; color:#7B2FBE; background:rgba(123,47,190,.07); }
-    #inv-btn-0.inv-aktiv-0 { background: #185FA5; color: #fff; border-color: #185FA5; }
-    #inv-btn-1.inv-aktiv-1 { background: #C76B00; color: #fff; border-color: #C76B00; }
-    #inv-btn-2.inv-aktiv-2 { background: #1A7A42; color: #fff; border-color: #1A7A42; }
-    #inv-btn-3.inv-aktiv-3 { background: #7B2FBE; color: #fff; border-color: #7B2FBE; }
-    .legend-dot.inv  { border-color: #C76B00; background: #FDE8C0; }
-    .legend-dot.inv2 { border-color: #1A7A42; background: #BAECD1; }
-    .legend-dot.inv3 { border-color: #7B2FBE; background: #EBD5F8; }
-
-    .ctx-btn {
-      padding: 4px 9px; border-radius: 6px; border: 1.5px solid #ccc;
-      background: #f5f5f5; cursor: pointer; font-size: 13px; font-weight: 700;
-      transition: all 0.15s;
-    }
-    .ctx-btn:hover { border-color: #888; }
-    #ctx-btn-0 { border-color:#185FA5; color:#185FA5; background:rgba(24,95,165,.07); }
-    #ctx-btn-1 { border-color:#C76B00; color:#C76B00; background:rgba(199,107,0,.07); }
-    #ctx-btn-2 { border-color:#1A7A42; color:#1A7A42; background:rgba(26,122,66,.07); }
-    #ctx-btn-3 { border-color:#7B2FBE; color:#7B2FBE; background:rgba(123,47,190,.07); }
-    /* Lage 5 = Oktav-Wiederholung von Lage 1 → gleiche Farbe (blau), gestrichelt */
-    #ctx-btn-4 { border-color:#185FA5; color:#185FA5; background:rgba(24,95,165,.07); border-style:dashed; }
-    #ctx-btn-0.ctx-aktiv-0 { background:#185FA5; color:#fff; border-color:#185FA5; }
-    #ctx-btn-1.ctx-aktiv-1 { background:#C76B00; color:#fff; border-color:#C76B00; }
-    #ctx-btn-2.ctx-aktiv-2 { background:#1A7A42; color:#fff; border-color:#1A7A42; }
-    #ctx-btn-3.ctx-aktiv-3 { background:#7B2FBE; color:#fff; border-color:#7B2FBE; }
-    #ctx-btn-4.ctx-aktiv-4 { background:#185FA5; color:#fff; border-color:#185FA5; }
-
-    .ctrl-lbl {
-      font-size: 11px; font-weight: 600; color: #777; white-space: nowrap;
-      letter-spacing: 0.01em;
-    }
-    .controls-wrap {
-      display: flex; gap: 10px; align-items: flex-start;
-      flex-wrap: wrap; margin-bottom: 12px;
-    }
-    .ctrl-card {
-      background: #f7f7f8; border: 1px solid #ececec; border-radius: 10px;
-      padding: 7px 9px; display: flex; flex-direction: column; gap: 6px;
-    }
-    .ctrl-card-hd {
-      font-size: 10px; font-weight: 700; letter-spacing: 0.07em;
-      text-transform: uppercase; color: #9a9a9a;
-    }
-    .tgl-btn {
-      padding: 6px 12px; border-radius: 6px; border: 1px solid #ccc;
-      background: #f5f5f5; color: #1a1a1a; cursor: pointer;
-      font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap;
-      min-width: 84px; text-align: center; transition: background .15s, border-color .15s;
-    }
-    .tgl-btn:hover { background: #e8e8e8; border-color: #888; }
-    .tgl-btn:active { transform: scale(0.97); }
-    .nav-grid {
-      display: grid;
-      grid-template-columns: 70px 28px 82px 28px;
-      gap: 5px; align-items: center;
-    }
-    #grundton-sel {
-      font-weight: 600; color: #185FA5; background: #f0f4ff;
-      padding: 4px 4px; width: 100%;
-      text-align: center; text-align-last: center;
-    }
-    .nav-grid .badge { text-align: center; }
-    .btn-stack { display: flex; flex-direction: column; gap: 5px; }
-    .btn-row { display: flex; align-items: center; gap: 5px; }
-    .btn-row .ctrl-lbl { width: 84px; flex-shrink: 0; }
-
-    #akkord-fb.free-mode { cursor: crosshair; }
-    #leeren-btn.aktiv { background: #dce7f0; border-color: #185FA5; color: #185FA5; }
-
-    @media (prefers-color-scheme: dark) {
-      body { background: #1e1a17; color: #e8e8e8; }
-      select { background: #2a2520; color: #e8e8e8; border-color: #444; }
-      .nav-btn { background: #2a2520; color: #e8e8e8; border-color: #444; }
-      .nav-btn:hover { background: #333; }
-      .badge { background: #2a2520; color: #e8e8e8; border-color: #444; }
-      .legend-item { color: #aaa; }
-      .ctrl-lbl { color: #9a9288; }
-      .ctrl-card { background: #241f1b; border-color: #38322c; }
-      .ctrl-card-hd { color: #8a8276; }
-      .tgl-btn { background: #2a2520; color: #e8e8e8; border-color: #444; }
-      .tgl-btn:hover { background: #333; }
-      #grundton-sel { background: #1f2a3a; color: #9cc4f0; }
-      .akkord-desc { background: #2a2520; border-color: #3a332d; color: #bbb; }
-      #inv-btn-0, #ctx-btn-0, #ctx-btn-4 { color:#7fb3ea; border-color:#2f5f8f; background:rgba(53,138,221,.14); }
-      #inv-btn-1, #ctx-btn-1 { color:#f0a96b; border-color:#7a4a18; background:rgba(239,159,39,.14); }
-      #inv-btn-2, #ctx-btn-2 { color:#8fce80; border-color:#3b6d2f; background:rgba(99,153,34,.14); }
-      #inv-btn-3, #ctx-btn-3 { color:#c79be8; border-color:#5a3a8f; background:rgba(123,47,190,.16); }
-      #leeren-btn.aktiv { background: #1a2830; border-color: #4a8abf; color: #9cc4f0; }
-    }
-
-    @media (max-width: 540px) {
-      .akkord-widget { padding: 0.4rem 0.4rem 0.2rem; }
-      .controls-wrap { gap: 8px; }
-      .ctrl-card { padding: 6px 8px; gap: 5px; }
-      .ctrl-card-hd { font-size: 9px; }
-      .nav-grid { grid-template-columns: 56px 24px 70px 24px; gap: 4px; }
-      .ctrl-lbl { font-size: 10px; }
-      .btn-row .ctrl-lbl { width: 60px; }
-      .nav-btn { padding: 5px 9px; font-size: 13px; }
-      .badge { font-size: 13px; padding: 4px 8px; min-width: 0; }
-      .inv-btn { padding: 4px 7px; }
-      .ctx-btn { padding: 3px 6px; font-size: 12px; }
-      .tgl-btn { min-width: 0; padding: 5px 9px; }
-    }
+    body { min-height: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+    .lage-btn { min-width: 2rem; justify-content: center; letter-spacing: 0; }
+    .lage-btn.oktave { border-style: dashed; }
   </style>
 </head>
 <body>
 
-<div class="akkord-widget">
-
-  <div class="controls-wrap">
-
-    <!-- Akkord wählen: Grundton + Akkordtyp + Saite -->
-    <div class="ctrl-card">
-      <span class="ctrl-card-hd">Akkord wählen</span>
-      <div class="nav-grid">
-        <span class="ctrl-lbl">Grundton</span>
-        <button class="nav-btn" onclick="navGrundton(-1)" aria-label="Grundton einen Halbton tiefer">←</button>
-        <select id="grundton-sel" onchange="setGrundtonSel(this.value)" aria-label="Grundton wählen"></select>
-        <button class="nav-btn" onclick="navGrundton(1)" aria-label="Grundton einen Halbton höher">→</button>
-
-        <span class="ctrl-lbl">Akkord</span>
-        <button class="nav-btn" onclick="navChord(-1)" aria-label="Vorheriger Akkordtyp">←</button>
-        <span class="badge" id="chord-badge">Dom7</span>
-        <button class="nav-btn" onclick="navChord(1)" aria-label="Nächster Akkordtyp">→</button>
-
-        <span class="ctrl-lbl">Saite</span>
-        <button class="nav-btn" onclick="navSaite(-1)" aria-label="Vorherige Saitengruppe">←</button>
-        <span class="badge" id="saite-badge">A</span>
-        <button class="nav-btn" onclick="navSaite(1)" aria-label="Nächste Saitengruppe">→</button>
-      </div>
-    </div>
-
-    <!-- Ansicht: Umkehrung + Griffbild + Akkord-Overlay -->
-    <div class="ctrl-card">
-      <span class="ctrl-card-hd">Ansicht</span>
-      <div class="btn-stack" id="griffbild-stack">
-        <div class="btn-row" id="umkehrung-row">
-          <span class="ctrl-lbl">Umkehrung</span>
-          <button id="inv-btn-0" class="inv-btn inv-aktiv-0" onclick="setInversion(0)">1 3 5 7</button>
-          <button id="inv-btn-1" class="inv-btn" onclick="setInversion(1)">3 5 7 1</button>
-          <button id="inv-btn-2" class="inv-btn" onclick="setInversion(2)">5 7 1 3</button>
-          <button id="inv-btn-3" class="inv-btn" onclick="setInversion(3)">7 1 3 5</button>
-        </div>
-        <div class="btn-row">
-          <span class="ctrl-lbl">Griffbild</span>
-          <button class="nav-btn" onclick="nav(-1)" aria-label="Vorheriges Griffbild">←</button>
-          <button class="nav-btn" onclick="nav(1)" aria-label="Nächstes Griffbild">→</button>
-          <span class="badge" id="badge">2A</span>
-          <button class="tgl-btn" id="anzeige-btn" onclick="toggleAnzeige()" style="margin-left:6px">Intervall</button>
-        </div>
-        <div class="btn-row" id="ctx-row">
-          <span class="ctrl-lbl">Akkord</span>
-          <button id="ctx-btn-0" class="ctx-btn" onclick="toggleCtxVoicing(0)">1</button>
-          <button id="ctx-btn-1" class="ctx-btn" onclick="toggleCtxVoicing(1)">2</button>
-          <button id="ctx-btn-2" class="ctx-btn" onclick="toggleCtxVoicing(2)">3</button>
-          <button id="ctx-btn-3" class="ctx-btn" onclick="toggleCtxVoicing(3)">4</button>
-          <button id="ctx-btn-4" class="ctx-btn" onclick="toggleCtxVoicing(4)" title="Lage 5 (Oktav-Wiederholung von Lage 1)">5</button>
-          <button id="ctx-drop-btn" class="tgl-btn" onclick="toggleCtxDropType()" title="Overlay Drop 2 / Drop 3" style="margin-left:6px">Drop 2</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Modus -->
-    <div class="ctrl-card">
-      <span class="ctrl-card-hd">Modus</span>
-      <div class="btn-stack">
-        <button class="tgl-btn" id="mode-btn" onclick="toggleMode()">Akkordbild</button>
-        <button class="tgl-btn" id="droptype-btn" onclick="toggleDropType()" title="Umschalten Drop 2 / Drop 3" style="display:none">Drop 2</button>
-        <button class="tgl-btn" id="leeren-btn" onclick="leerenGriffbrett()" title="Griffbrett leeren – Töne per Klick frei einzeichnen">Leeren</button>
-      </div>
-    </div>
-
+<div class="auswahl" id="auswahl">
+  <span class="auswahl-label">Grundton</span>
+  <div class="schritt-wahl">
+    <button class="btn btn-sm wahl-btn" data-tun="grundton-schritt" data-wert="-1" aria-label="Grundton einen Halbton tiefer">←</button>
+    <select id="grundton-sel" aria-label="Grundton wählen"></select>
+    <button class="btn btn-sm wahl-btn" data-tun="grundton-schritt" data-wert="1" aria-label="Grundton einen Halbton höher">→</button>
   </div>
+  <span class="auswahl-label">Ansicht</span>
+  <div class="auswahl-reihe" id="wahl-ansicht"></div>
 
-  <div class="legend" id="legendBox"></div>
+  <span class="auswahl-label">Akkord</span>
+  <div class="auswahl-reihe" id="wahl-akkord"></div>
+  <span class="auswahl-label nur-griffbild">Umkehrung</span>
+  <div class="auswahl-reihe nur-griffbild" id="wahl-umkehrung"></div>
 
+  <span class="auswahl-label" id="label-saite">Saite</span>
+  <div class="auswahl-reihe" id="wahl-saite"></div>
+  <span class="auswahl-label nur-griffbild">Griffbild</span>
+  <div class="auswahl-reihe nur-griffbild">
+    <div class="schritt-wahl">
+      <button class="btn btn-sm wahl-btn" data-tun="griffbild-schritt" data-wert="-1" aria-label="Vorheriges Griffbild">←</button>
+      <span class="schritt-wert" id="badge">2A</span>
+      <button class="btn btn-sm wahl-btn" data-tun="griffbild-schritt" data-wert="1" aria-label="Nächstes Griffbild">→</button>
+    </div>
+    <span class="auswahl-label" style="margin-left:0.6rem" title="Drop-Akkorde blass hinter dem Griffbild einblenden">Akkordlagen</span>
+    <div class="auswahl-reihe" id="wahl-lagen"></div>
+  </div>
+</div>
+
+<div class="fb-card">
+  <div class="fb-kopf">
+    <div class="legend" id="legendBox"></div>
+    <div class="werkzeug" id="werkzeug">
+      <button data-tun="beschriftung" data-wert="iv">Stufen</button>
+      <button data-tun="beschriftung" data-wert="tone">Töne</button>
+      <span class="trenner"></span>
+      <button data-tun="leeren" id="leeren-btn" title="Griffbrett leeren – Töne per Klick frei einzeichnen">Leeres Griffbrett</button>
+    </div>
+  </div>
+  <div class="akkord-titel" id="akkord-titel"></div>
   <div class="fb-scroll">
-    <svg id="akkord-fb" viewBox="0 0 760 240" style="min-width:560px"></svg>
+    <svg id="akkord-fb" class="griffbrett" viewBox="0 0 760 162" role="img" aria-label="Griffbrett"></svg>
   </div>
-
   <p class="akkord-desc" id="akkord-desc"></p>
-
 </div>
 
 <script>
@@ -326,13 +93,7 @@ const VOICING_COLORS = [
   {fill:'#EBD5F8', stroke:'#7B2FBE', hl:'#f6eafc', txt:'#4A1880'},
 ];
 
-// Griffbrett-Strukturfarben & Deckkräfte je nach Hell-/Dunkelmodus
-const DARK_MQ = window.matchMedia('(prefers-color-scheme: dark)');
-function fbColors() {
-  return DARK_MQ.matches
-    ? {nut:'#9a9a9a', fret:'#aaa', string:'#9a8f86', inlay:'#5a534d', fretNum:'#888', strLbl:'#bbb', mute:'#ff6b6b', num:'#bbb', bandOp:0.30, hlOp:0.32, manualFill:'#c0c0c0', manualStroke:'#888'}
-    : {nut:'#555',    fret:'#888', string:'#444',    inlay:'#ccc',    fretNum:'#aaa', strLbl:'#666', mute:'#c33',    num:'#999', bandOp:0.65, hlOp:0.70, manualFill:'#444',    manualStroke:'#111'};
-}
+const FB_FARBEN = { nut: '#555', fret: '#888', string: '#444', inlay: '#ccc', fretNum: '#999', strLbl: '#666', mute: '#c33', num: '#999', bandOp: 0.65, hlOp: 0.70 };
 const OPEN_SEMI  = [4, 11, 7, 2, 9, 4];  // Halbtonabstand der leeren Saite von C
 const NOTES_SEMI = {C:0,Db:1,D:2,Eb:3,E:4,F:5,Gb:6,G:7,Ab:8,A:9,Bb:10,B:11};
 
@@ -350,11 +111,11 @@ function semisBetween(rootRow, targetRow) {
 
 // ── Akkordtypen ────────────────────────────────────────────────
 const CHORD_TYPES = {
-  dom7:   { name: 'Dom7',     ivs: ['1','3','5','b7'],   semis: [0,4,7,10] },
-  maj7:   { name: 'Maj7',     ivs: ['1','3','5','7'],    semis: [0,4,7,11] },
-  min7:   { name: 'Moll7',    ivs: ['1','b3','5','b7'],  semis: [0,3,7,10] },
-  min7b5: { name: 'Moll7♭5', ivs: ['1','b3','b5','b7'],  semis: [0,3,6,10] },
-  dim7:   { name: 'Dim7',    ivs: ['1','b3','b5','bb7'], semis: [0,3,6,9]  },
+  dom7:   { zusatz: '7',     ivs: ['1','3','5','b7'],   semis: [0,4,7,10] },
+  maj7:   { zusatz: 'maj7',     ivs: ['1','3','5','7'],    semis: [0,4,7,11] },
+  min7:   { zusatz: 'm7', sechser: '6',    ivs: ['1','b3','5','b7'],  semis: [0,3,7,10] },
+  min7b5: { zusatz: 'm7♭5', sechser: 'm6', ivs: ['1','b3','b5','b7'],  semis: [0,3,6,10] },
+  dim7:   { zusatz: 'dim7',    ivs: ['1','b3','b5','bb7'], semis: [0,3,6,9]  },
 };
 
 // ── Shape-Definitionen ─────────────────────────────────────────
@@ -455,8 +216,7 @@ function dropSlotOrder(dropType, s) {
 
 // ── Navigations-Tabellen ───────────────────────────────────────
 const GRUNDTON_ORDER = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
-const CHORD_ORDER  = ['dom7','maj7','min7','min7b5','dim7'];
-const CHORD_LABELS = { dom7:'Dom7', maj7:'Maj7', min7:'Moll7', min7b5:'Moll7♭5', dim7:'Dim7' };
+const CHORD_ORDER  = ['maj7','dom7','min7','min7b5','dim7'];   // wie auf der Akkorde-Seite
 const GROUP_ORDER  = ['1','2','3','4','5','6'];
 const GROUP_LABELS = { '1':'tief-E', '2':'A', '3':'D', '4':'G', '5':'H', '6':'hoch-E' };
 
@@ -474,7 +234,6 @@ let curLabelMode    = 'iv';
 let curMode         = 'griffbild'; // 'griffbild' | 'drop2'
 let curDropType     = 2;           // 2 oder 3
 let curDrop2Grp     = 0;           // index in aktueller Drop-Gruppenliste
-let curDrop2Voicing = 0;
 let curCtxVoicings  = new Set();   // aktive Kontext-Voicings im Griffbild (0–3)
 let curCtxDropType  = 2;           // Overlay-Voicing-Typ im Griffbild (2 oder 3)
 let freeMode = false;
@@ -612,29 +371,26 @@ function renderDrop2() {
   const chord = CHORD_TYPES[curChord];
   const vlist = getDropVoicings(curDropType, curDrop2Grp);
 
-  document.getElementById('badge').textContent = vlist.length ? `${vlist.length} Lagen` : '–';
-
   if (vlist.length) {
     const bassNotes = vlist.map(v => {
       const n = (NOTES_SEMI[curGrundton] + chord.semis[v.slots[0]]) % 12;
       return spellNote(curGrundton, n, chord.ivs[v.slots[0]]) + ' (' + ivDisp(chord.ivs[v.slots[0]]) + ')';
     });
     document.getElementById('akkord-desc').textContent =
-      `Drop ${curDropType} · ${chord.name} · ${curGrundton} · ${grp.label} · ${bassNotes.join(' – ')}`;
+      `${akkordName()} · Drop ${curDropType} · Saiten ${grp.label} · ${vlist.length} Lagen, Basston ${bassNotes.join(' – ')}`;
   } else {
     document.getElementById('akkord-desc').textContent =
-      `Keine Drop-${curDropType}-Lagen für ${curGrundton} ${chord.name} auf ${grp.label}`;
+      `Keine Drop-${curDropType}-Lagen für ${akkordName()} auf ${grp.label}`;
   }
 
-  // SVG – Bund 0 bis D2_MF, breiterer linker Rand für offene Saiten
   const svg = document.getElementById('akkord-fb');
-  const W=760, H=162, L=36, R=W-4, T=16, B=H-14, SC=6;
+  const W=760, H=162, L=40, R=W-4, T=16, B=H-14, SC=6;
   const fW = (R - L) / D2_MF;
   const sH = (B - T) / (SC - 1);
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.innerHTML = '';
   const ap = e => svg.appendChild(e);
-  const C = fbColors();
+  const C = FB_FARBEN;
 
   // Sattel
   ap(mk('rect', {x:L-4, y:T-2, width:5, height:(SC-1)*sH+4, fill:C.nut}));
@@ -644,10 +400,10 @@ function renderDrop2() {
     ap(mk('line', {x1:L+f*fW, y1:T, x2:L+f*fW, y2:B,
       stroke:C.fret, 'stroke-width':f===0?2:0.7, opacity:0.5}));
 
-  // Saiten (bis vor Sattel, damit offene-Saiten-Punkte Platz haben)
+  // Saiten
   const tk = [1.2,1.1,1.0,1.6,1.9,2.2];
   for (let s = 0; s < SC; s++)
-    ap(mk('line', {x1:L-28, y1:T+s*sH, x2:R, y2:T+s*sH,
+    ap(mk('line', {x1:L-4, y1:T+s*sH, x2:R, y2:T+s*sH,
       stroke:C.string, 'stroke-width':tk[s], opacity:0.4}));
 
   // Bundmarkierungen
@@ -657,24 +413,24 @@ function renderDrop2() {
     else ap(mk('circle',{cx,cy:T+2.5*sH,r:3.5,fill:C.inlay}));
     ap(tx(String(f), cx, B+11, 8, C.fretNum, 'middle'));
   }
-  ap(tx('0', L-14, B+11, 8, C.fretNum, 'middle'));
+  ap(tx('0', L-16, B+11, 8, C.fretNum, 'middle'));
 
   // Saitenbeschriftungen
   for (let s = 0; s < SC; s++) {
-    const t = tx(OPEN_STR[s], L-24, T+s*sH+3, 9, C.strLbl, 'middle');
-    t.setAttribute('font-weight','600'); ap(t);
+    const t = tx(OPEN_STR[s], 10, T+s*sH+3, 9, C.strLbl, 'middle');
+    t.setAttribute('class', 'hand'); ap(t);
   }
 
   // Gemutete Saite (Drop-3): durchgehendes ✕ am Sattel markieren
   if (grp.mute !== undefined) {
-    const mt = tx('✕', L-14, T+grp.mute*sH+4, 11, C.mute, 'middle');
-    mt.setAttribute('font-weight','700'); ap(mt);
+    const mt = tx('✕', L-16, T+grp.mute*sH+4, 11, C.mute, 'middle');
+    ap(mt);
   }
 
   if (!vlist.length) return;
 
   // cx für Bund f (Bund 0 = vor Sattel)
-  function cxOf(f) { return f === 0 ? L-14 : L + (f-0.5)*fW; }
+  function cxOf(f) { return f === 0 ? L-16 : L + (f-0.5)*fW; }
 
   // Hintergrundbänder (zuerst, damit Punkte darüber liegen)
   vlist.forEach((v, vi) => {
@@ -712,29 +468,63 @@ function renderDrop2() {
         } else { lbl = ivDisp(iv); }
         const fs = lbl.length>2 ? 7.5 : lbl.length>1 ? 8.5 : 9.5;
         const tl = tx(lbl, cx, cy+3.5, fs, c.txt, 'middle');
-        tl.setAttribute('font-weight','500'); ap(tl);
+        tl.setAttribute('class', 'hand'); ap(tl);
       }
     }
   });
 }
 
 // ── UI aufbauen ────────────────────────────────────────────────
-function buildLegend() {
-  const box    = document.getElementById('legendBox');
-  box.innerHTML = '';
-  const labels    = ['(Root)', '(Terz)', '(Quinte)', '(Septime)'];
-  const dotCls    = ['root','inv','inv2','inv3'];
-  CHORD_TYPES[curChord].ivs.forEach((iv, i) => {
-    const div = document.createElement('div'); div.className = 'legend-item';
-    const dot = document.createElement('div');
-    const active = i === curInversion && curMode === 'griffbild';
-    dot.className = 'legend-dot' + (active ? ' ' + dotCls[i] : '');
-    div.appendChild(dot);
-    const sp = document.createElement('span');
-    sp.textContent = ivDisp(iv) + ' ' + labels[i];
-    div.appendChild(sp);
-    box.appendChild(div);
-  });
+const ROLLEN = ['Root', 'Terz', 'Quinte', 'Septime'];
+function akkordName() {
+  return curGrundton.replace('b', '♭') + CHORD_TYPES[curChord].zusatz;
+}
+const farbStil = i => {
+  const c = VOICING_COLORS[i % 4];
+  return `--umk-txt:${c.txt};--umk-stroke:${c.stroke};--umk-hl:${c.hl}`;
+};
+// Alle Bedienelemente aus dem Zustand aufbauen; Klicks laufen gesammelt über data-tun (siehe TUN)
+function zeigeBedienung() {
+  const drop = curMode === 'drop2';
+  const chord = CHORD_TYPES[curChord];
+  const knoepfe = (id, tun, liste) => {
+    document.getElementById(id).innerHTML = liste.map(([wert, text, aktiv, klasse = '', stil = '', titel = '']) =>
+      `<button class="btn btn-sm wahl-btn ${klasse}${aktiv ? ' aktiv' : ''}" data-tun="${tun}" data-wert="${wert}" style="${stil}" title="${titel}">${text}</button>`).join('');
+  };
+  document.getElementById('grundton-sel').value = curGrundton;
+  knoepfe('wahl-ansicht', 'ansicht', [
+    ['griffbild', 'Griffbild', !drop], [2, 'Drop 2', drop && curDropType === 2], [3, 'Drop 3', drop && curDropType === 3]]);
+  knoepfe('wahl-akkord', 'akkord', CHORD_ORDER.map(k =>
+    [k, `${CHORD_TYPES[k].zusatz}<small>${CHORD_TYPES[k].ivs.map(ivDisp).join(' ')}</small>`, k === curChord, 'akkord-btn']));
+  document.getElementById('label-saite').textContent = drop ? 'Saiten' : 'Saite';
+  knoepfe('wahl-saite', 'saite', drop
+    ? dropGrps().map((g, i) => [i, g.label, i === curDrop2Grp])
+    : GROUP_ORDER.map(g => [g, GROUP_LABELS[g], g === curGroup]));
+  const inv = ['Grundstellung', '1. Umkehrung', '2. Umkehrung', '3. Umkehrung'];
+  knoepfe('wahl-umkehrung', 'umkehrung', inv.map((titel, i) =>
+    [i, [0, 1, 2, 3].map(j => ivDisp(chord.ivs[(i + j) % 4])).join(' '), i === curInversion, 'umk-btn', farbStil(i), titel]));
+  knoepfe('wahl-lagen', 'lage', [0, 1, 2, 3, 4].map(i =>
+    [i, i + 1, curCtxVoicings.has(i), 'umk-btn lage-btn' + (i === 4 ? ' oktave' : ''), farbStil(i),
+      i === 4 ? 'Lage 5 (Oktav-Wiederholung von Lage 1)' : `Lage ${i + 1} einblenden`]));
+  document.getElementById('wahl-lagen').insertAdjacentHTML('beforeend',
+    `<button class="btn btn-sm wahl-btn" data-tun="lagen-typ" title="Eingeblendete Lagen: Drop 2 / Drop 3 umschalten">Drop ${curCtxDropType}</button>`);
+  document.querySelectorAll('.nur-griffbild').forEach(el => { el.hidden = drop; });
+  document.querySelectorAll('[data-tun=beschriftung]').forEach(b => b.classList.toggle('aktiv', b.dataset.wert === curLabelMode));
+  document.getElementById('leeren-btn').classList.toggle('aktiv', freeMode);
+
+  // Grundton + Zusatz, bei m7/m7♭5 grau der 6-Akkord mit denselben Tönen (wie auf der Akkorde-Seite)
+  const symbol = (ton, zusatz) => `${ton}<span class="zusatz">${zusatz}</span>`;
+  const sechser = chord.sechser
+    ? `<span class="zweitname">= ${symbol(NOTE_NAMES_FLAT[(NOTES_SEMI[curGrundton] + 3) % 12], chord.sechser)}</span>` : '';
+  document.getElementById('akkord-titel').innerHTML = freeMode ? 'Eigene Töne'
+    : symbol(curGrundton.replace('b', '♭'), chord.zusatz) + sechser;
+
+  const farbe = VOICING_COLORS[drop ? 0 : curInversion];
+  document.getElementById('legendBox').innerHTML = freeMode ? '' : chord.ivs.map((iv, i) => `
+    <span class="legend-item">
+      <span class="legend-dot${i === 0 ? ' root' : ''}" style="background:${farbe.fill};border-color:${farbe.stroke}"></span>
+      ${ivDisp(iv)} (${ROLLEN[i]})
+    </span>`).join('');
 }
 
 function buildShpSel() {
@@ -747,6 +537,7 @@ function buildShpSel() {
 // ── SVG Rendering ──────────────────────────────────────────────
 function render() {
   saveState();
+  zeigeBedienung();
   if (curMode === 'drop2') { renderDrop2(); return; }
   const grp    = GROUPS[curGroup];
   const rs     = grp.rs;
@@ -772,18 +563,17 @@ function render() {
 
   document.getElementById('badge').textContent = label;
   document.getElementById('akkord-desc').textContent = valid.length === 0
-    ? `Kein Griffbild für ${curGrundton} auf ${strNames[rs]}-Saite (Bundlage außerhalb 1–${FC})`
-    : `${CHORD_TYPES[curChord].name} · ${curGrundton} · ${invLabel} · ${strNames[rs]}-Saite Bund ${bassFret} · Lage ${label}`;
+    ? `Kein Griffbild für ${akkordName()} auf ${strNames[rs]}-Saite (Bundlage außerhalb 1–${FC})`
+    : `${akkordName()} · ${invLabel} · ${strNames[rs]}-Saite Bund ${bassFret} · Lage ${label}`;
 
-  // SVG-Dimensionen: FC=18, L=26 (wenig links-Abstand)
   const svg = document.getElementById('akkord-fb');
-  const W=760, H=162, L=16, R=W-4, T=16, B=H-14, SC=6;
+  const W=760, H=162, L=40, R=W-4, T=16, B=H-14, SC=6;
   const fW = (R-L)/FC;
   const sH = (B-T)/(SC-1);
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.innerHTML = '';
   const ap = e => svg.appendChild(e);
-  const C = fbColors();
+  const C = FB_FARBEN;
 
   // Sattel
   ap(mk('rect', {x:L-4, y:T-2, width:5, height:(SC-1)*sH+4, fill:C.nut}));
@@ -814,14 +604,14 @@ function render() {
 
   // Saitenbeschriftungen (links vom Sattel)
   for (let s = 0; s < SC; s++) {
-    const t = tx(OPEN_STR[s], L-8,  T+s*sH+3, 9,  C.strLbl, 'middle');
-    t.setAttribute('font-weight', '600');
+    const t = tx(OPEN_STR[s], 10, T+s*sH+3, 9,  C.strLbl, 'middle');
+    t.setAttribute('class', 'hand');
     ap(t);
   }
 
   // Frei-Modus: manuelle Töne zeichnen, kein Akkord
   if (freeMode) {
-    svg.classList.add('free-mode');
+    svg.classList.add('frei');
     document.getElementById('badge').textContent = '–';
     document.getElementById('akkord-desc').textContent = 'Frei-Modus – Klick setzt Ton · nochmal Klick: ♭↔♯ · weiterer Klick: entfernen';
     const col = VOICING_COLORS[0];
@@ -833,12 +623,12 @@ function render() {
       const fs    = lbl.length > 1 ? 8.5 : 9.5;
       ap(mk('circle', {cx, cy, r:8, fill:col.fill, stroke:col.stroke, 'stroke-width':1.5}));
       const t = tx(lbl, cx, cy + 3.5, fs, col.txt, 'middle');
-      t.setAttribute('font-weight', '500');
+      t.setAttribute('class', 'hand');
       ap(t);
     });
     return;
   }
-  svg.classList.remove('free-mode');
+  svg.classList.remove('frei');
 
   if (!hasShape) return;
 
@@ -883,7 +673,7 @@ function render() {
         }
         const fs = lbl.length > 2 ? 7.5 : lbl.length > 1 ? 8.5 : 9.5;
         const tl = tx(lbl, cx, cy + 3.5, fs, CTX.txt, 'middle');
-        tl.setAttribute('font-weight', '500'); tl.setAttribute('opacity', '0.65'); ap(tl);
+        tl.setAttribute('class', 'hand'); tl.setAttribute('opacity', '0.65'); ap(tl);
       }
     });
   }
@@ -903,7 +693,7 @@ function render() {
     }
     const fs = lbl.length > 2 ? 7.5 : lbl.length > 1 ? 8.5 : 9.5;
     const tl = tx(lbl, cx, cy+3.5, fs, txtColor, 'middle');
-    tl.setAttribute('font-weight', '500');
+    tl.setAttribute('class', 'hand');
     ap(tl);
   });
 }
@@ -923,128 +713,74 @@ function tx(content, x, y, fs, fill, anchor) {
   return e;
 }
 
-// ── Event-Handler (manuelle Bedienung) ────────────────────────
-function setInversion(n) {
-  exitFreeMode();
-  curInversion = n;
-  document.querySelectorAll('.inv-btn').forEach((b, i) => {
-    b.classList.remove('inv-aktiv-0', 'inv-aktiv-1', 'inv-aktiv-2', 'inv-aktiv-3');
-    if (i === n) b.classList.add('inv-aktiv-' + n);
-  });
-  // curShpIdx bleibt – buildShpSel() prüft Gültigkeit und passt ggf. an
-  buildShpSel(); render();
+// ── Bedienung ──────────────────────────────────────────────────
+// Die Elternseite (Bandit) zählt nach Akkordtyp und Grundton, muss also jede Änderung erfahren
+function melde(nachricht) {
+  if (window.parent !== window) window.parent.postMessage(nachricht, location.origin);
 }
-
-function navGrundton(dir) {
-  exitFreeMode();
-  const i = GRUNDTON_ORDER.indexOf(curGrundton);
-  curGrundton = GRUNDTON_ORDER[(i + dir + GRUNDTON_ORDER.length) % GRUNDTON_ORDER.length];
-  document.getElementById('grundton-sel').value = curGrundton;
-  if (window.parent !== window) window.parent.postMessage({grundtonUpdate: curGrundton}, location.origin);
-  buildLegend(); buildShpSel(); render();
+function setzeGrundton(ton) {
+  curGrundton = ton;
+  melde({ grundtonUpdate: ton });
 }
-function setGrundtonSel(val) {
-  exitFreeMode();
-  curGrundton = val;
-  if (window.parent !== window) window.parent.postMessage({grundtonUpdate: curGrundton}, location.origin);
-  buildLegend(); buildShpSel(); render();
-}
-function navChord(dir) {
-  exitFreeMode();
-  const i = CHORD_ORDER.indexOf(curChord);
-  curChord = CHORD_ORDER[(i + dir + CHORD_ORDER.length) % CHORD_ORDER.length];
-  document.getElementById('chord-badge').textContent = CHORD_LABELS[curChord];
-  curShpIdx = 0; curDrop2Voicing = 0;
-  buildLegend(); buildShpSel(); render();
-}
-function navSaite(dir) {
-  exitFreeMode();
-  if (curMode === 'drop2') {
-    const grps = dropGrps();
-    curDrop2Grp = (curDrop2Grp + dir + grps.length) % grps.length;
-    curDrop2Voicing = 0;
-    document.getElementById('saite-badge').textContent = grps[curDrop2Grp].badge;
-    render(); return;
-  }
-  const i = GROUP_ORDER.indexOf(curGroup);
-  curGroup = GROUP_ORDER[(i + dir + GROUP_ORDER.length) % GROUP_ORDER.length];
-  document.getElementById('saite-badge').textContent = GROUP_LABELS[curGroup];
-  curShpIdx = 0;
-  buildShpSel(); render();
-}
-function toggleAnzeige() {
-  curLabelMode = curLabelMode === 'iv' ? 'tone' : 'iv';
-  document.getElementById('anzeige-btn').textContent = curLabelMode === 'iv' ? 'Intervall' : 'Akkordton';
-  render();
-}
-function nav(dir) {
-  exitFreeMode();
-  if (curMode === 'drop2') return;
-  const valid = validShapeIndices();
-  if (!valid.length) return;
-  const pos = valid.indexOf(curShpIdx);
-  const next = (pos + dir + valid.length) % valid.length;
-  curShpIdx = valid[next];
-  buildShpSel(); render();
-}
-
-function toggleCtxVoicing(vi) {
-  if (curCtxVoicings.has(vi)) curCtxVoicings.delete(vi);
-  else curCtxVoicings.add(vi);
-  const btn = document.getElementById('ctx-btn-' + vi);
-  btn.classList.toggle('ctx-aktiv-' + vi, curCtxVoicings.has(vi));
-  render();
-}
-
-function toggleCtxDropType() {
-  curCtxDropType = curCtxDropType === 2 ? 3 : 2;
-  document.getElementById('ctx-drop-btn').textContent = 'Drop ' + curCtxDropType;
-  render();
-}
-
-function toggleDropType() {
-  curDropType = curDropType === 2 ? 3 : 2;
-  const grps = dropGrps();
-  if (curDrop2Grp >= grps.length) curDrop2Grp = grps.length - 1;
-  document.getElementById('droptype-btn').textContent = 'Drop ' + curDropType;
-  document.getElementById('saite-badge').textContent  = grps[curDrop2Grp].badge;
-  render();
-}
-
-function toggleMode() {
-  exitFreeMode();
-  curMode = curMode === 'griffbild' ? 'drop2' : 'griffbild';
-  const isD2 = curMode === 'drop2';
-  document.getElementById('mode-btn').textContent        = isD2 ? 'Griffbild' : 'Akkordbild';
-  document.getElementById('umkehrung-row').style.display = isD2 ? 'none' : '';
-  document.getElementById('ctx-row').style.display       = isD2 ? 'none' : '';
-  document.getElementById('droptype-btn').style.display  = isD2 ? '' : 'none';
-  document.getElementById('saite-badge').textContent     = isD2 ? dropGrps()[curDrop2Grp].badge : GROUP_LABELS[curGroup];
-  if (isD2) curDrop2Voicing = 0;
-  buildLegend(); render();
-}
-
-// ── Frei-Modus ─────────────────────────────────────────────────
-function leerenGriffbrett() {
-  if (curMode === 'drop2') {
+const TUN = {
+  'grundton-schritt': w => {
+    const n = GRUNDTON_ORDER.length;
+    setzeGrundton(GRUNDTON_ORDER[(GRUNDTON_ORDER.indexOf(curGrundton) + Number(w) + n) % n]);
+  },
+  akkord: w => {
+    curChord = w;
+    curShpIdx = 0;
+    melde({ chordUpdate: Object.keys(CHORD_MAP).find(k => CHORD_MAP[k] === w) });
+  },
+  ansicht: w => {
+    curMode = w === 'griffbild' ? 'griffbild' : 'drop2';
+    if (curMode === 'drop2') {
+      curDropType = Number(w);
+      curDrop2Grp = Math.min(curDrop2Grp, dropGrps().length - 1);
+    }
+  },
+  saite: w => {
+    if (curMode === 'drop2') { curDrop2Grp = Number(w); return; }
+    curGroup = w;
+    curShpIdx = 0;
+  },
+  umkehrung: w => { curInversion = Number(w); },
+  'griffbild-schritt': w => {
+    const valid = validShapeIndices();
+    if (valid.length) curShpIdx = valid[(valid.indexOf(curShpIdx) + Number(w) + valid.length) % valid.length];
+  },
+};
+// Diese ändern nur die Anzeige und lassen selbst gesetzte Töne stehen
+const TUN_ANZEIGE = {
+  lage: w => {
+    const i = Number(w);
+    if (!curCtxVoicings.delete(i)) curCtxVoicings.add(i);
+  },
+  'lagen-typ': () => { curCtxDropType = curCtxDropType === 2 ? 3 : 2; },
+  beschriftung: w => { curLabelMode = w; },
+  leeren: () => {
     curMode = 'griffbild';
-    document.getElementById('mode-btn').textContent = 'Akkordbild';
-    document.getElementById('umkehrung-row').style.display = '';
-    document.getElementById('ctx-row').style.display = '';
-    document.getElementById('droptype-btn').style.display = 'none';
-    document.getElementById('saite-badge').textContent = GROUP_LABELS[curGroup];
-    buildLegend();
-  }
-  freeMode = true;
-  manualDots.clear();
-  document.getElementById('leeren-btn').classList.add('aktiv');
+    freeMode = true;
+    manualDots.clear();
+  },
+};
+document.body.addEventListener('click', e => {
+  const btn = e.target.closest('[data-tun]');
+  if (!btn) return;
+  const { tun, wert } = btn.dataset;
+  if (TUN[tun]) { exitFreeMode(); TUN[tun](wert); } else TUN_ANZEIGE[tun](wert);
+  buildShpSel();
   render();
-}
+});
+document.getElementById('grundton-sel').addEventListener('change', e => {
+  exitFreeMode();
+  setzeGrundton(e.target.value);
+  buildShpSel();
+  render();
+});
 function exitFreeMode() {
-  if (!freeMode) return;
   freeMode = false;
   manualDots.clear();
-  document.getElementById('leeren-btn').classList.remove('aktiv');
 }
 
 // ── Zustand merken (localStorage) ─────────────────────────────
@@ -1077,28 +813,6 @@ function loadState() {
     if (curDrop2Grp >= gl) curDrop2Grp = gl - 1;
   } catch (e) {}
 }
-// Alle Bedienelemente an den aktuellen Zustand angleichen (nach loadState)
-function applyStateToUI() {
-  const isD2 = curMode === 'drop2';
-  document.getElementById('grundton-sel').value      = curGrundton;
-  document.getElementById('chord-badge').textContent = CHORD_LABELS[curChord];
-  document.getElementById('mode-btn').textContent        = isD2 ? 'Griffbild' : 'Akkordbild';
-  document.getElementById('umkehrung-row').style.display = isD2 ? 'none' : '';
-  document.getElementById('ctx-row').style.display       = isD2 ? 'none' : '';
-  document.getElementById('droptype-btn').style.display  = isD2 ? '' : 'none';
-  document.getElementById('droptype-btn').textContent    = 'Drop ' + curDropType;
-  document.getElementById('ctx-drop-btn').textContent    = 'Drop ' + curCtxDropType;
-  document.getElementById('saite-badge').textContent     = isD2 ? dropGrps()[curDrop2Grp].badge : GROUP_LABELS[curGroup];
-  document.getElementById('anzeige-btn').textContent     = curLabelMode === 'iv' ? 'Intervall' : 'Akkordton';
-  document.querySelectorAll('.inv-btn').forEach((b, i) => {
-    b.classList.remove('inv-aktiv-0', 'inv-aktiv-1', 'inv-aktiv-2', 'inv-aktiv-3');
-    if (i === curInversion) b.classList.add('inv-aktiv-' + curInversion);
-  });
-  [0, 1, 2, 3, 4].forEach(vi => {
-    document.getElementById('ctx-btn-' + vi).classList.toggle('ctx-aktiv-' + vi, curCtxVoicings.has(vi));
-  });
-}
-
 // ── Sync vom Elternfenster (akkord-bandit.html) ───────────────
 // Elternseite schickt { chord: 'dom7'|'maj7'|'moll7'|'moll7b5'|'dim7', grundton: 'C'…'B' }
 const CHORD_MAP = { dom7:'dom7', maj7:'maj7', moll7:'min7', moll7b5:'min7b5', dim7:'dim7' };
@@ -1108,17 +822,15 @@ window.addEventListener('message', (e) => {
   let changed = false;
   if (data.chord && CHORD_MAP[data.chord] && CHORD_MAP[data.chord] !== curChord) {
     curChord = CHORD_MAP[data.chord];
-    document.getElementById('chord-badge').textContent = CHORD_LABELS[curChord];
     changed = true;
   }
   if (data.grundton && NOTES_SEMI[data.grundton] !== undefined && data.grundton !== curGrundton) {
     curGrundton = data.grundton;
-    document.getElementById('grundton-sel').value = curGrundton;
     changed = true;
   }
   if (changed) {
     exitFreeMode();
-    buildLegend(); buildShpSel(); render();
+    buildShpSel(); render();
   }
 });
 
@@ -1127,16 +839,12 @@ window.addEventListener('message', (e) => {
   const sel = document.getElementById('grundton-sel');
   GRUNDTON_ORDER.forEach(n => {
     const o = document.createElement('option');
-    o.value = n; o.textContent = n; sel.appendChild(o);
+    o.value = n; o.textContent = n.replace('b', '♭'); sel.appendChild(o);
   });
   loadState();
-  applyStateToUI();
 })();
-buildLegend();
 buildShpSel();
 render();
-// Bei OS-Theme-Wechsel Griffbrett neu zeichnen (Dark-Mode-Farben)
-DARK_MQ.addEventListener('change', render);
 
 // Klick auf Griffbrett: im Frei-Modus Töne setzen/entfernen
 document.getElementById('akkord-fb').addEventListener('click', function(e) {
@@ -1145,7 +853,7 @@ document.getElementById('akkord-fb').addEventListener('click', function(e) {
   const vb   = this.viewBox.baseVal;
   const px   = (e.clientX - rect.left) / rect.width  * vb.width;
   const py   = (e.clientY - rect.top)  / rect.height * vb.height;
-  const L = 16, R = 756, T = 16, B = 148, SC = 6;
+  const L = 40, R = 756, T = 16, B = 148, SC = 6;
   const fWc  = (R - L) / FC;
   const sHc  = (B - T) / (SC - 1);
   if (px < L || px > R || py < T || py > B) return;

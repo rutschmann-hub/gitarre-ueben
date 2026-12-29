@@ -1,0 +1,108 @@
+/* Gemeinsames Aussehen von Akkorde-Seite, Akkord-Bandit und Griffbrett-Widget.
+   Lädt nach style.css. Seiteneigenes (Räder, Notensystem …) bleibt in der jeweiligen Seite. */
+
+/* Jazz-Schriften Petaluma (Steinberg, SIL Open Font License, siehe fonts/Petaluma-OFL.txt) */
+@font-face { font-family: 'Petaluma'; src: url('fonts/Petaluma.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'Petaluma Script'; src: url('fonts/PetalumaScript.woff2') format('woff2'); font-display: swap; }
+
+:root { --hand: 'Petaluma Script', 'DM Mono', monospace; }   /* Pfeile u. Ä. fehlen in der Schrift → DM Mono */
+
+/* ─── Seitenbreite ─────────────────────────────────── */
+.app-header-inner, .akkord-seite { max-width: 1330px; }
+.akkord-seite {
+  margin: 0 auto; padding: 0.75rem 1rem 1.5rem;
+  display: flex; flex-direction: column; gap: 0.75rem;
+}
+.auswahl, .fb-card { width: 100%; max-width: 1160px; }
+
+/* ─── Auswahlfläche ────────────────────────────────── */
+.auswahl {
+  display: grid; grid-template-columns: auto max-content auto minmax(0, 1fr);
+  gap: 0.5rem 0.9rem; align-items: center;
+  padding: 0.8rem 1rem;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+}
+.auswahl > .breit { grid-column: span 3; }
+.auswahl > [hidden] { display: none; }
+.auswahl-label {
+  font-size: 0.72rem; font-weight: 500; color: var(--text2);
+  text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap;
+}
+.auswahl-reihe { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+
+.wahl-btn {
+  font-family: var(--hand); font-size: 1rem;
+  background: var(--bg); color: var(--text); border-color: var(--border2);
+}
+.wahl-btn:hover:not(:disabled):not(.aktiv) { border-color: var(--accent); }
+.wahl-btn.aktiv { background: var(--accent); color: #fff; border-color: var(--accent); }
+.wahl-btn:disabled { opacity: 0.4; cursor: default; }
+.akkord-btn { flex-direction: column; gap: 0; line-height: 1.15; }
+.akkord-btn small { font-size: 0.8rem; opacity: 0.7; }
+/* Knöpfe in den Farben der Punkte auf dem Griffbrett (Farben setzt das Skript als Variablen) */
+.umk-btn { letter-spacing: 0.12em; }
+.umk-btn:not(.aktiv) { color: var(--umk-txt); border-color: var(--umk-stroke); background: var(--umk-hl); }
+.umk-btn.aktiv { background: var(--umk-stroke); border-color: var(--umk-stroke); }
+
+.schritt-wahl { display: flex; align-items: center; gap: 0.35rem; }
+.schritt-wahl select, .schritt-wert {
+  font-family: var(--hand); font-size: 1.05rem; line-height: 1.2; text-align: center; text-align-last: center;
+  min-width: 4.5rem; padding: 0.25rem 0.5rem;
+  background: var(--bg); color: var(--text);
+  border: 1px solid var(--border2); border-radius: var(--radius-sm);
+}
+.schritt-wahl select { cursor: pointer; }
+
+/* ─── Griffbrett-Kasten ────────────────────────────── */
+.fb-card {
+  background: #fff; color: #1a1a1a;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 0.6rem 0.75rem 0.7rem;
+}
+.fb-kopf { display: flex; align-items: center; gap: 0.5rem 0.75rem; flex-wrap: wrap; }
+.legend { display: flex; gap: 0.3rem 1rem; flex-wrap: wrap; }
+.legend-item { display: flex; align-items: center; gap: 5px; font-size: 0.75rem; color: #555; }
+.legend-dot { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid; flex-shrink: 0; }
+.legend-dot.root { border-width: 2.8px; }
+
+/* Akkordsymbol wie im Leadsheet: Grundton groß, Zusatz kleiner und hochgestellt */
+.akkord-titel {
+  text-align: center; margin: 2px 0 6px;
+  font-family: var(--hand); font-size: 44px; line-height: 1.1;
+}
+.akkord-titel .zusatz { font-size: 0.6em; vertical-align: 0.55em; margin-left: 0.04em; }
+.akkord-titel .bass { font-size: 0.8em; }
+.akkord-titel .zweitname {
+  display: inline-block; margin-left: 0.6em; padding: 0.1em 0.5em; border-radius: 8px;
+  font-size: 0.6em; vertical-align: 0.15em; background: #ececec; color: #777;
+}
+
+.fb-scroll { position: relative; overflow-x: auto; }
+.griffbrett { display: block; width: 100%; min-width: 560px; height: auto; }
+.griffbrett .hand { font-family: 'Petaluma Script', sans-serif; }
+.griffbrett.frei { cursor: crosshair; }
+
+.akkord-desc {
+  display: block; width: fit-content; max-width: 100%; margin: 10px auto 0;
+  font-size: 0.78rem; color: #555; text-align: center;
+  background: #f6f3ed; border: 1px solid #ebe5da; border-radius: 999px; padding: 4px 14px;
+}
+
+/* ─── Kleine Knöpfe im Griffbrett-Kasten ───────────── */
+.werkzeug { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
+.fb-kopf .werkzeug { margin-left: auto; }
+.werkzeug button {
+  font-family: inherit; font-size: 0.75rem; padding: 4px 10px; cursor: pointer;
+  background: #faf8f4; color: #555; border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+.werkzeug button:hover:not(:disabled) { border-color: var(--accent); }
+.werkzeug button:disabled { opacity: 0.45; cursor: default; }
+.werkzeug button.aktiv { background: var(--surface); border-color: var(--accent); color: var(--accent); font-weight: 500; }
+.werkzeug button[hidden] { display: none; }
+.werkzeug .trenner { width: 1px; align-self: stretch; background: var(--border); margin: 0 0.2rem; }
+
+@media (max-width: 760px) {
+  .auswahl { grid-template-columns: auto minmax(0, 1fr); gap: 0.5rem 0.6rem; padding: 0.7rem; }
+  .auswahl > .breit { grid-column: auto; }
+  .akkord-seite { padding: 0.6rem 0.6rem 1.25rem; }
+}
