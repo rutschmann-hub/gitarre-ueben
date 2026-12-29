@@ -321,6 +321,15 @@ function satzName(satz) {
   return satz.map(s => SAITEN[s]).join('') + (frei.length ? ` (${frei.join('')} frei)` : '');
 }
 
+// Weite Lage: wo die mittlere Stimme der engen Lage läge, bevor sie eine Oktave tiefer wandert.
+// Gewählt wird die Stelle, die den beiden liegen gebliebenen Tönen am nächsten ist.
+function geistTon(midi, griff, satz) {
+  const mitte = (griff[satz[1]] + griff[satz[2]]) / 2;
+  return OFFEN_MIDI.map((offen, s) => ({ s, b: midi - offen }))
+    .filter(({ b }) => b >= 0 && b <= BUENDE)
+    .sort((x, y) => Math.abs(x.b - mitte) - Math.abs(y.b - mitte))[0];
+}
+
 // Liefert { griff, stufen } je Saite (tief-E → hoch-E) oder null, wenn der Griff
 // nicht innerhalb der Bünde 0–BUENDE liegt. Von mehreren passenden Oktaven gilt die tiefste.
 function berechneGriff(akkord, voicing, satz, umkehrung) {
@@ -346,7 +355,8 @@ function berechneGriff(akkord, voicing, satz, umkehrung) {
       if (buende.every(b => b >= 0 && b <= BUENDE)) {
         const griff = Array(6).fill(null), stufen = Array(6).fill(null);
         satz.forEach((s, j) => { griff[s] = buende[j]; stufen[s] = akkord.stufen[stimmen[j].ton]; });
-        return { griff, stufen };
+        const geist = voicing.key === 'weit' ? geistTon(eng[1], griff, satz) : null;
+        return { griff, stufen, geist: geist && { ...geist, stufe: akkord.stufen[reihe[1]] } };
       }
     }
   }
@@ -395,6 +405,8 @@ const fW = (R - L) / BUENDE;
 const sH = (B - T) / (SC - 1);
 const zeile = s => SC - 1 - s;   // Saite 0 = tief-E, im Bild unten
 
+const GEIST_FARBE = { fill: '#f3f3f3', stroke: '#cfcfcf', txt: '#b0b0b0' };
+
 function zeichne(griffe, akkord) {
   const svg = document.getElementById('griffbrett');
   const ap = e => svg.appendChild(e);
@@ -436,6 +448,17 @@ function zeichne(griffe, akkord) {
     ap(mk('rect', { x: L + (lo - 1) * fW, y: T - 4, width: (hi - lo + 1) * fW,
       height: (SC - 1) * sH + 8, fill: farbeFuer(u).hl, rx: 4, opacity: C.hlOp }));
   });
+
+  for (const { ergebnis: { geist } } of griffe) {
+    if (!geist) continue;
+    const cx = geist.b === 0 ? L - 16 : L + (geist.b - 0.5) * fW, cy = T + zeile(geist.s) * sH;
+    const lbl = beschriftung === 'ton'
+      ? spellNote(akkord.grundton, (OFFEN_MIDI[geist.s] + geist.b) % 12, geist.stufe) : ivDisp(geist.stufe);
+    ap(mk('circle', { cx, cy, r: 8, fill: GEIST_FARBE.fill, stroke: GEIST_FARBE.stroke, 'stroke-width': 1 }));
+    const t = tx(lbl, cx, cy + 3.5, lbl.length > 1 ? 8.5 : 9.5, GEIST_FARBE.txt, 'middle');
+    t.setAttribute('class', 'hand');
+    ap(t);
+  }
 
   // Bass und Melodie über dem Griffbereich, aber unter den Akkordpunkten
   zeichneUnterlegtes(ap, akkord.wurzel);
@@ -900,6 +923,11 @@ function aktualisiere() {
     ? `${akkord.name} · ${voicing.label} · Saiten ${satzName(satz)} · ` + griffe.map(g => `${akkord.leiter ? lage(g.u) + ':' : g.u === 0 ? 'Gr.' : g.u + '. Umk.'} ${griffText(g)}`).join(' | ')
     : `${akkord.name} · ${voicing.label}${akkord.fest ? '' : ' · ' + lage(wahl.umkehrung)} · Saiten ${satzName(satz)} · ${griffText(griffe[0])}`;
   zeigeLegende(akkord.leiter ? griffe[0].ergebnis.stufen.filter(Boolean) : akkord.stufen);
+  if (griffe.some(g => g.ergebnis?.geist)) document.getElementById('legende').insertAdjacentHTML('beforeend', `
+    <span class="legend-item">
+      <span class="legend-dot" style="background:${GEIST_FARBE.fill};border-color:${GEIST_FARBE.stroke}"></span>
+      Ton der engen Lage, eine Oktave nach unten gelegt
+    </span>`);
   unterlegtesLegende();
   gezeigteGriffe = griffe.filter(g => g.ergebnis).map(g => g.ergebnis.griff);
   zeichneNoten(griffe.filter(g => g.ergebnis).map(({ ergebnis, u }) => ({
