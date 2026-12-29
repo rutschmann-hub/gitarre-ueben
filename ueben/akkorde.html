@@ -82,6 +82,7 @@
     .akkord-titel .bass { font-size: 0.8em; }
     .klang-quelle { margin-left: 8px; color: var(--text2); }
     #griffbrett .hand { font-family: 'Petaluma Script', sans-serif; }
+    .beschriftung-wahl button:disabled { opacity: 0.45; cursor: default; }
     .beschriftung-wahl #noten-btn.aktiv { background: #e6effa; border-color: #185FA5; color: #185FA5; font-weight: 600; }
     #griffbrett.frei { cursor: crosshair; }
     .beschriftung-wahl #melodie-btn.aktiv { background: #fde7ee; border-color: #C2185B; color: #C2185B; }
@@ -509,6 +510,8 @@ let gezeigteGriffe = [];
 // ── Notensystem ──────────────────────────────────────────────────
 // Violinschlüssel mit kleiner 8: Gitarre wird eine Oktave höher notiert als sie klingt.
 let notenAn = false;
+// Bei „Alle“ keine Noten: das Griffbrett braucht die volle Breite. notenAn bleibt dabei erhalten.
+const notenGesperrt = () => !eigene && wahl.umkehrung === 'alle';
 const NS_H = 162, NS_SCHRITT = 5;                 // halber Linienabstand
 const NS_UNTEN = 21;                              // tiefster darstellbarer Schritt (D3 notiert)
 const nsY = schritt => NS_H - 12 - (schritt - NS_UNTEN) * NS_SCHRITT;
@@ -522,11 +525,11 @@ function notenSchritt(name, midi) {
   return { schritt: oktave * 7 + NOTE_LETTERS.indexOf(name[0]), vz: name.slice(1) };
 }
 
-// akkorde: [{ farbe, toene: [{ midi, name }] }] – bei „Alle“ mehrere nebeneinander
+// akkorde: [{ farbe, toene: [{ midi, name }] }]
 function zeichneNoten(akkorde) {
   const box = document.getElementById('noten-box');
-  box.hidden = !notenAn;
-  if (!notenAn) return;
+  box.hidden = !notenAn || notenGesperrt();
+  if (box.hidden) return;
   const svg = document.getElementById('notensystem');
   const breite = 76 + Math.max(1, akkorde.length) * 86;
   svg.setAttribute('viewBox', `0 0 ${breite} ${NS_H}`);
@@ -853,7 +856,8 @@ function aktualisiere() {
   document.getElementById('leer-btn').classList.toggle('aktiv', !!eigene);
   document.getElementById('griffbrett').classList.toggle('frei', !!eigene || melodieModus || bassModus);
   document.getElementById('melodie-btn').classList.toggle('aktiv', melodieModus);
-  document.getElementById('noten-btn').classList.toggle('aktiv', notenAn);
+  document.getElementById('noten-btn').classList.toggle('aktiv', notenAn && !notenGesperrt());
+  document.getElementById('noten-btn').disabled = notenGesperrt();
   document.getElementById('melodie-loeschen').hidden = !melodie.length;
   document.getElementById('bass-btn').classList.toggle('aktiv', bassModus);
   document.getElementById('bass-loeschen').hidden = !bass;
